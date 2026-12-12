@@ -1,0 +1,22 @@
+# GradeForge backend — Phase 0 (local-first, F: drive only)
+# Torch CPU is installed separately (see GradeForge_Plan.md) to avoid CUDA wheels.
+fastapi
+uvicorn
+sqlalchemy
+alembic
+psycopg[binary]
+pydantic-settings
+python-jose[cryptography]
+passlib[bcrypt]
+python-multipart
+sse-starlette
+pymupdf
+python-docx
+groq
+langgraph
+sentence-transformers
+pytest
+pytest-asyncio
+httpx
+ruff
+black

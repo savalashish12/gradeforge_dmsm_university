@@ -1,0 +1,221 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Inter", system-ui, "Segoe UI", Roboto, sans-serif;
+  --font-display: "Plus Jakarta Sans", "Inter", system-ui, sans-serif;
+  --color-brand-50: #eef4ff;
+  --color-brand-100: #dbe7ff;
+  --color-brand-200: #adc6ff;
+  --color-brand-500: #1470e8;
+  --color-brand-600: #0058bd;
+  --color-brand-700: #004494;
+  --color-brand-900: #001a41;
+  --color-accent-500: #4259ab;
+  --color-accent-100: #dce1ff;
+  --color-mint-500: #00855b;
+  --color-mint-100: #d3f8e2;
+  --color-ink-900: #131a33;
+  --color-ink-500: #414754;
+  --color-canvas: #faf8ff;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  color: #131a33;
+  background: #faf8ff;
+}
+
+h1,
+h2,
+h3,
+.gf-display {
+  font-family: var(--font-display);
+}
+
+::selection {
+  background: #bfdbfe;
+}
+
+/* ---------- GradeForge site layout (flexbox-first) ---------- */
+/* Fluid full-width container: fills mobile, tablet and desktop viewports.
+   Gutters scale with the viewport instead of leaving fixed side margins. */
+.gf-container {
+  width: 100%;
+  max-width: none;
+  margin-inline: 0;
+  padding-inline: clamp(1rem, 4vw + 0.5rem, 4rem);
+}
+
+@media (min-width: 2000px) {
+  .gf-container {
+    padding-inline: clamp(4rem, 8vw, 10rem);
+  }
+}
+
+.gf-section {
+  padding-block: 3.5rem;
+}
+
+.gf-row {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+.gf-split {
+  display: flex;
+  flex-direction: column;
+  gap: 2.5rem;
+  align-items: stretch;
+}
+
+.gf-split > * {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+@media (min-width: 900px) {
+  .gf-section {
+    padding-block: 5rem;
+  }
+  .gf-split {
+    flex-direction: row;
+    gap: 4rem;
+  }
+  .gf-split--reverse {
+    flex-direction: row-reverse;
+  }
+}
+
+.gf-grid-cards {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+}
+
+.gf-grid-cards > * {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+
+/* Hero art panel */
+.gf-hero-art {
+  position: relative;
+  border-radius: 1.5rem;
+  background:
+    radial-gradient(120% 90% at 80% 10%, rgba(37, 99, 235, 0.22) 0%, transparent 55%),
+    radial-gradient(100% 80% at 15% 90%, rgba(16, 185, 129, 0.16) 0%, transparent 55%),
+    linear-gradient(160deg, #0f172a 0%, #1e3a8a 55%, #1d4ed8 100%);
+  overflow: hidden;
+}
+
+.gf-float-card {
+  position: absolute;
+  background: rgba(255, 255, 255, 0.96);
+  border-radius: 0.9rem;
+  box-shadow: 0 12px 32px rgba(2, 6, 23, 0.28);
+  padding: 0.7rem 0.9rem;
+}
+
+.gf-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  padding: 0.3rem 0.8rem;
+  border-radius: 999px;
+  background: #eff6ff;
+  color: #1d4ed8;
+}
+
+.gf-card {
+  background: #fff;
+  border: 1px solid #e5e7eb;
+  border-radius: 1rem;
+  padding: 1.4rem;
+  transition: transform 0.18s ease, box-shadow 0.18s ease;
+}
+
+.gf-card:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 14px 30px rgba(15, 23, 42, 0.1);
+}
+
+.gf-btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  padding: 0.8rem 1.6rem;
+  border-radius: 0.8rem;
+  background: #2563eb;
+  color: #fff;
+  font-size: 0.875rem;
+  font-weight: 600;
+  transition: background 0.15s ease, transform 0.15s ease;
+}
+
+.gf-btn-primary:hover {
+  background: #1d4ed8;
+}
+
+.gf-btn-primary:active {
+  transform: scale(0.98);
+}
+
+.gf-btn-ghost {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  padding: 0.8rem 1.6rem;
+  border-radius: 0.8rem;
+  border: 1px solid #e5e7eb;
+  color: #0f172a;
+  font-size: 0.875rem;
+  font-weight: 600;
+  transition: background 0.15s ease;
+}
+
+.gf-btn-ghost:hover {
+  background: #f8fafc;
+}
+
+/* Sticky site header */
+.gf-header {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  background: rgba(255, 255, 255, 0.88);
+  backdrop-filter: blur(12px);
+  border-bottom: 1px solid #eef2f7;
+}
+
+:focus-visible {
+  outline: 2px solid #2563eb;
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .gf-card,
+  .gf-btn-primary {
+    transition: none;
+  }
+}

@@ -1,0 +1,73 @@
+import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { useStore } from "../store";
+import { api } from "../lib/api";
+import DashShell from "../components/DashShell";
+import { INSTITUTE_TABS, hodNav, type InstituteTab } from "../lib/instituteTabs";
+import { InstituteContent } from "./InstituteManagement";
+import InstituteOverview from "./InstituteOverview";
+import NotificationList from "./NotificationList";
+import ProfilePage from "./ProfilePage";
+import UserManagement from "./UserManagement";
+
+function HealthCard({ token }: { token: string }) {
+  const health = useQuery({ queryKey: ["health"], queryFn: () => api("/health"), enabled: !!token });
+  const users = useQuery({ queryKey: ["/users?include_inactive=true", token], queryFn: () => api("/users?include_inactive=true", token ?? ""), enabled: !!token });
+  const list: any[] = users.data ?? [];
+  const byRole = (r: string) => list.filter((u) => u.role === r && u.is_active).length;
+  const inactive = list.filter((u) => !u.is_active).length;
+  return (
+    <section className="bg-white border rounded-2xl p-5 shadow-xs">
+      <div className="gf-row" style={{ justifyContent: "space-between" }}>
+        <h2 className="text-sm font-bold text-gray-900">System health</h2>
+        <span
+          className="text-[11px] px-2.5 py-1 rounded-full font-semibold"
+          style={{ background: health.data ? "#dcfce7" : "#f3f4f6", color: health.data ? "#15803d" : "#6b7280" }}
+        >
+          ● API {health.data ? `online (${health.data.db ?? "db ok"})` : "…"}
+        </span>
+      </div>
+      <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 mt-3 text-center">
+        {[
+          { l: "Students", v: byRole("student") },
+          { l: "Instructors", v: byRole("instructor") },
+          { l: "HODs", v: byRole("hod") },
+          { l: "Admins", v: byRole("admin") },
+          { l: "Deactivated", v: inactive },
+        ].map((c) => (
+          <div key={c.l} style={{ background: "#f8fafc", borderRadius: "0.7rem", padding: "0.6rem" }}>
+            <div className="text-lg font-bold text-gray-900">{users.data ? c.v : "…"}</div>
+            <div className="text-[11px] text-gray-500">{c.l}</div>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+export default function AdminDashboard() {
+  const { token } = useStore();
+  const [tab, setTab] = useState<string>("overview");
+  const t = token ?? "";
+  const isInstituteTab = (INSTITUTE_TABS as { key: string }[]).some((x) => x.key === tab);
+  return (
+    <DashShell roleLabel="Admin" nav={[...hodNav(), { key: "users", label: "Users" }, { key: "profile", label: "Profile & Settings" }]} active={tab} onNav={setTab} footer="GradeForge v0.1.0 · Admin">
+      {tab === "overview" && (
+        <>
+          <h1 className="text-xl font-bold text-gray-900">Institute Overview</h1>
+          <HealthCard token={t} />
+          <InstituteOverview token={t} />
+        </>
+      )}
+      {isInstituteTab && <InstituteContent tab={tab as InstituteTab} />}
+      {tab === "users" && <UserManagement token={t} />}
+      {tab === "notifications" && (
+        <>
+          <h1 className="text-xl font-bold text-gray-900">Notifications</h1>
+          <NotificationList token={t} />
+        </>
+      )}
+      {tab === "profile" && <ProfilePage token={t} />}
+    </DashShell>
+  );
+}

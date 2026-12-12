@@ -1,0 +1,228 @@
+import { useState, type FormEvent } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { api } from "../lib/api";
+
+const inputCls = "border rounded-lg px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-blue-500";
+const selectCls = `${inputCls} bg-white`;
+const btnCls = "px-3 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-semibold disabled:opacity-50";
+
+type SessionRow = {
+  id: string;
+  subject_id: string;
+  subject_name: string | null;
+  division_id: string;
+  division_name: string | null;
+  session_type: string;
+  session_date: string;
+  is_active: boolean;
+  expires_at: string | null;
+  marked_count: number;
+  present_count: number;
+  absent_count: number;
+};
+
+type RecRow = { user_id: string; user_name: string | null; status: string; marked_at: string | null };
+
+function SessionCard({ token, s }: { token: string; s: SessionRow }) {
+  const qc = useQueryClient();
+  const [key, setKey] = useState<string | null>(null);
+  const [open, setOpen] = useState(false);
+  const [absentId, setAbsentId] = useState("");
+  const [msg, setMsg] = useState("");
+
+  const status = useQuery({
+    queryKey: [`/attendance/sessions/${s.id}/status`, token],
+    queryFn: () => api(`/attendance/sessions/${s.id}/status`, token ?? ""),
+    enabled: !!token && open,
+  });
+  const roster = useQuery({
+    queryKey: [`/institute/student-enrollments?division_id=${s.division_id}`, token],
+    queryFn: () => api(`/institute/student-enrollments?division_id=${s.division_id}`, token ?? ""),
+    enabled: !!token && open,
+  });
+
+  const records: RecRow[] = status.data?.records ?? [];
+  const enrolled: any[] = roster.data ?? [];
+  const markedIds = new Set(records.map((r) => r.user_id));
+  const unmarked = enrolled.filter((e: any) => !markedIds.has(e.user_id));
+
+  async function start() {
+    setMsg("");
+    try {
+      const res = await api(`/attendance/sessions/${s.id}/start`, token, { method: "POST" });
+      setKey(res.key);
+      qc.invalidateQueries({ queryKey: ["/attendance/today"] });
+    } catch (err) {
+      setMsg(err instanceof Error ? err.message : "Start failed");
+    }
+  }
+
+  async function close() {
+    await api(`/attendance/sessions/${s.id}/close`, token, { method: "POST" });
+    setKey(null);
+    qc.invalidateQueries({ queryKey: ["/attendance/today"] });
+  }
+
+  async function markAbsent(e: FormEvent) {
+    e.preventDefault();
+    if (!absentId) return;
+    setMsg("");
+    try {
+      await api("/attendance/mark", token, {
+        method: "POST",
+        body: JSON.stringify({ session_id: s.id, user_id: absentId, status: "ABSENT" }),
+      });
+      setAbsentId("");
+      status.refetch();
+      qc.invalidateQueries({ queryKey: ["/attendance/today"] });
+    } catch (err) {
+      setMsg(err instanceof Error ? err.message : "Failed");
+    }
+  }
+
+  return (
+    <div className="bg-white border rounded-2xl p-4 shadow-xs">
+      <div className="flex items-center justify-between">
+        <div>
+          <span className="font-semibold text-gray-900">{s.subject_name ?? "…"}</span>
+          <span className="text-gray-400 text-xs"> · {s.division_name ?? "…"} · {s.session_type}</span>
+          <div className="text-[11px] text-gray-500 mt-0.5">
+            {s.present_count} present · {s.absent_count} absent · {s.marked_count} marked
+            {s.is_active && s.expires_at && (
+              <> · open till {s.expires_at.slice(11, 16)}</>
+            )}
+          </div>
+        </div>
+        <div className="flex gap-2">
+          {s.is_active ? (
+            <button onClick={close} className="px-3 py-1.5 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-lg text-xs font-medium border">Close</button>
+          ) : (
+            <button onClick={start} className="px-3 py-1.5 bg-green-600 hover:bg-green-700 text-white rounded-lg text-xs font-semibold">Start / show key</button>
+          )}
+          <button onClick={() => setOpen(!open)} className="px-3 py-1.5 bg-blue-50 hover:bg-blue-100 text-blue-700 rounded-lg text-xs font-medium border border-blue-200">
+            {open ? "Hide roster" : "Roster →"}
+          </button>
+        </div>
+      </div>
+
+      {key && (
+        <div className="mt-3 bg-gray-900 text-white rounded-xl p-4 text-center">
+          <div className="text-[11px] text-gray-400 uppercase tracking-widest mb-1">display this key</div>
+          <div className="text-4xl font-mono font-bold tracking-[0.3em]">{key}</div>
+        </div>
+      )}
+      {msg && <p className="text-[11px] text-red-600 mt-2">{msg}</p>}
+
+      {open && (
+        <div className="mt-3 border-t pt-3 space-y-3">
+          {records.length === 0 ? (
+            <p className="text-[11px] text-gray-400">Nobody marked yet.</p>
+          ) : (
+            <table className="w-full text-xs">
+              <thead><tr className="text-left text-gray-400 border-b"><th className="pb-1">Student</th><th className="pb-1">Status</th><th className="pb-1">Marked at</th></tr></thead>
+              <tbody>
+                {records.map((r) => (
+                  <tr key={r.user_id} className="border-b last:border-0">
+                    <td className="py-1.5 font-medium text-gray-900">{r.user_name ?? r.user_id}</td>
+                    <td className={`py-1.5 font-semibold ${r.status === "PRESENT" ? "text-green-700" : "text-red-600"}`}>{r.status}</td>
+                    <td className="py-1.5 text-gray-400">{r.marked_at?.slice(11, 16) ?? "—"}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+          {unmarked.length > 0 && (
+            <form onSubmit={markAbsent} className="flex gap-2 items-center">
+              <select value={absentId} onChange={(e) => setAbsentId(e.target.value)} className={`${selectCls} flex-1`}>
+                <option value="">— mark a student absent —</option>
+                {unmarked.map((u: any) => <option key={u.user_id} value={u.user_id}>{u.student_name}</option>)}
+              </select>
+              <button className="px-3 py-2 bg-red-50 hover:bg-red-100 text-red-700 rounded-lg text-xs font-medium border border-red-200">Mark absent</button>
+            </form>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+export default function AttendanceManager({ token }: { token: string }) {
+  const qc = useQueryClient();
+  const [subjectId, setSubjectId] = useState("");
+  const [divisionId, setDivisionId] = useState("");
+  const [stype, setStype] = useState("ENTRY");
+  const [msg, setMsg] = useState("");
+
+  const today = useQuery({
+    queryKey: ["/attendance/today", token],
+    queryFn: () => api("/attendance/today", token ?? ""),
+    enabled: !!token,
+    refetchInterval: 30000,
+  });
+  const mine = useQuery({
+    queryKey: ["/institute/teacher-subjects", token],
+    queryFn: () => api("/institute/teacher-subjects", token ?? ""),
+    enabled: !!token,
+  });
+
+  const sessions: SessionRow[] = today.data ?? [];
+  const assignments: any[] = mine.data ?? [];
+  const subjects = [...new Map(assignments.map((a: any) => [a.subject_id, a.subject_name])).entries()]
+    .map(([id, name]) => ({ id, name }));
+  const divisions = [...new Map(assignments.map((a: any) => [a.division_id, a.division_name])).entries()]
+    .map(([id, name]) => ({ id, name }));
+
+  async function create(e: FormEvent) {
+    e.preventDefault();
+    if (!subjectId || !divisionId) {
+      setMsg("Pick a subject and division.");
+      return;
+    }
+    setMsg("");
+    try {
+      await api("/attendance/sessions", token, {
+        method: "POST",
+        body: JSON.stringify({ subject_id: subjectId, division_id: divisionId, session_type: stype }),
+      });
+      qc.invalidateQueries({ queryKey: ["/attendance/today"] });
+    } catch (err) {
+      setMsg(err instanceof Error ? err.message : "Create failed");
+    }
+  }
+
+  return (
+    <div className="space-y-5">
+      <form onSubmit={create} className="bg-white border rounded-2xl p-4 shadow-xs flex gap-3 items-end flex-wrap">
+        <label className="text-[11px] text-gray-500 font-medium flex flex-col gap-1">
+          <span>Subject (your assignments)</span>
+          <select value={subjectId} onChange={(e) => setSubjectId(e.target.value)} className={selectCls}>
+            <option value="">— pick —</option>
+            {subjects.map((s: any) => <option key={s.id} value={s.id}>{s.name}</option>)}
+          </select>
+        </label>
+        <label className="text-[11px] text-gray-500 font-medium flex flex-col gap-1">
+          <span>Division</span>
+          <select value={divisionId} onChange={(e) => setDivisionId(e.target.value)} className={selectCls}>
+            <option value="">— pick —</option>
+            {divisions.map((d: any) => <option key={d.id} value={d.id}>{d.name}</option>)}
+          </select>
+        </label>
+        <label className="text-[11px] text-gray-500 font-medium flex flex-col gap-1">
+          <span>Type</span>
+          <select value={stype} onChange={(e) => setStype(e.target.value)} className={selectCls}>
+            <option value="ENTRY">ENTRY</option>
+            <option value="EXIT">EXIT</option>
+          </select>
+        </label>
+        <button className={btnCls}>Create session</button>
+        {msg && <p className="text-[11px] text-red-600 w-full">{msg}</p>}
+      </form>
+
+      {sessions.length === 0 ? (
+        <p className="text-xs text-gray-400 py-6 text-center">No sessions for your classes today — create one above.</p>
+      ) : (
+        sessions.map((s) => <SessionCard key={s.id} token={token} s={s} />)
+      )}
+    </div>
+  );
+}
