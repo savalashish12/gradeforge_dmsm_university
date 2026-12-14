@@ -28,8 +28,11 @@ jobs:
         run: python -m ruff check .
       - name: Migrate
         run: python -m alembic upgrade head
-      - name: Tests (pytest)
-        run: python -m pytest tests -q
+      # NOTE: test suites are intentionally NOT published to this repo
+      # (backend/tests/ is git-ignored and stays local). CI only verifies
+      # lint + migrations + app import. Run pytest locally before pushing.
+      - name: App import smoke
+        run: python -c "from app.main import app; print(app.title)"
 
   frontend:
     runs-on: ubuntu-latest
@@ -47,7 +50,7 @@ jobs:
         run: npm ci
       - name: Lint (oxlint)
         run: npm run lint
-      - name: Tests (vitest)
-        run: npm test
+      # Vitest files (*.test.*) are local-only and git-ignored; CI verifies
+      # lint + production build. Run `npm test` locally before pushing.
       - name: Build
         run: npm run build
