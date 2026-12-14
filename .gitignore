@@ -51,3 +51,29 @@ uploads/
 # Logs
 *.log
 logs/
+
+# Local backups & archives (DB dumps, snapshots, zips — never commit data)
+backups/
+*.sql
+*.zip
+*.tar
+*.tar.gz
+*.tgz
+*.7z
+*.db-journal
+*.db-wal
+*.db-shm
+
+# Secrets / certificates
+*.pem
+*.key
+*.p12
+credentials.json
+secrets.json
+
+# Test / tooling artifacts
+.coverage.*
+coverage.xml
+locust_stats*
+playwright-report/
+test-results/
