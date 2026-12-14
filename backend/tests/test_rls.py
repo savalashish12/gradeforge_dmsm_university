@@ -32,15 +32,33 @@ def _setup_tenants():
         # Users for A & B
         client.post("/auth/register", json={
             "institution_id": inst_a.id, "name": "Teacher A", "email": f"a-{SUFFIX}@univ-a.edu",
-            "password": "pass", "role": "instructor"
+            "password": "pass1234", "role": "instructor"
         })
         client.post("/auth/register", json={
             "institution_id": inst_b.id, "name": "Teacher B", "email": f"b-{SUFFIX}@univ-b.edu",
-            "password": "pass", "role": "instructor"
+            "password": "pass1234", "role": "instructor"
         })
 
-        tok_a = client.post("/auth/login", json={"email": f"a-{SUFFIX}@univ-a.edu", "password": "pass"}).json()["access_token"]
-        tok_b = client.post("/auth/login", json={"email": f"b-{SUFFIX}@univ-b.edu", "password": "pass"}).json()["access_token"]
+        if True:  # test helper: approve pending staff
+            _db = SessionLocal()
+            try:
+                _u = _db.query(User).filter_by(email=f"a-{SUFFIX}@univ-a.edu").first()
+                if _u:
+                    _u.approval_status = "approved"
+                    _db.commit()
+            finally:
+                _db.close()
+        tok_a = client.post("/auth/login", json={"email": f"a-{SUFFIX}@univ-a.edu", "password": "pass1234"}).json()["access_token"]
+        if True:  # test helper: approve pending staff
+            _db = SessionLocal()
+            try:
+                _u = _db.query(User).filter_by(email=f"b-{SUFFIX}@univ-b.edu").first()
+                if _u:
+                    _u.approval_status = "approved"
+                    _db.commit()
+            finally:
+                _db.close()
+        tok_b = client.post("/auth/login", json={"email": f"b-{SUFFIX}@univ-b.edu", "password": "pass1234"}).json()["access_token"]
 
         user_b = db.query(User).filter_by(email=f"b-{SUFFIX}@univ-b.edu").first()
 

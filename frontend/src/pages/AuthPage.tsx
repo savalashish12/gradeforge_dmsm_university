@@ -2,37 +2,16 @@ import { useState, type FormEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "../lib/api";
 import { useStore } from "../store";
+import RegisterDonePage from "./RegisterDonePage";
 import { LogoLockup } from "../components/Logo";
 import signinBranding from "../assets/signin-branding.png";
 import registerPipeline from "../assets/register-pipeline.png";
 
-type Role = "student" | "faculty" | "hod" | "admin";
-
-const ROLE_META: Record<Role, { tab: string; idLabel: string; idHint: string; idPlaceholder: string }> = {
-  student: {
-    tab: "Student",
-    idLabel: "Institutional Email",
-    idHint: "e.g. student.ug1@dmsm.edu",
-    idPlaceholder: "you@dmsm.edu",
-  },
-  faculty: {
-    tab: "Teacher",
-    idLabel: "Staff Email",
-    idHint: "e.g. teacher.ug@dmsm.edu",
-    idPlaceholder: "you@dmsm.edu",
-  },
-  hod: {
-    tab: "HOD",
-    idLabel: "HOD Email",
-    idHint: "e.g. hod.cs@dmsm.edu",
-    idPlaceholder: "you@dmsm.edu",
-  },
-  admin: {
-    tab: "Admin",
-    idLabel: "Admin Email",
-    idHint: "e.g. admin@dmsm.edu",
-    idPlaceholder: "you@dmsm.edu",
-  },
+// P0: one login form for every role; backend returns role and the app redirects.
+const LOGIN_META = {
+  idLabel: "Institutional Email",
+  idHint: "e.g. student.ug1@dmsm.edu",
+  idPlaceholder: "you@dmsm.edu",
 };
 
 const HIGHLIGHTS = [
@@ -56,7 +35,6 @@ export default function AuthPage({
   onForgot: () => void;
 }) {
   const login = useStore((s) => s.login);
-  const [role, setRole] = useState<Role>("student");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPw, setShowPw] = useState(false);
@@ -67,7 +45,7 @@ export default function AuthPage({
   const [totp, setTotp] = useState("");
 
   const health = useQuery({ queryKey: ["health"], queryFn: () => api("/health") });
-  const meta = ROLE_META[role];
+  const meta = LOGIN_META;
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -75,8 +53,8 @@ export default function AuthPage({
       setError("Enter a valid email address.");
       return;
     }
-    if (password.length < 6) {
-      setError("Password needs at least 6 characters.");
+    if (!password) {
+      setError("Enter your password.");
       return;
     }
     if (need2fa && totp.trim().length !== 6) {
@@ -86,10 +64,9 @@ export default function AuthPage({
     setError("");
     setBusy(true);
     try {
-      const roleForApi = role === "faculty" ? "faculty" : role; // faculty -> instructor enforced server-side
       const data = await api("/auth/login", undefined, {
         method: "POST",
-        body: JSON.stringify({ email, password, role: roleForApi, ...(need2fa ? { totp_code: totp.trim() } : {}) }),
+        body: JSON.stringify({ email, password, ...(need2fa ? { totp_code: totp.trim() } : {}) }),
       });
       if (data.requires_2fa) {
         setNeed2fa(true);
@@ -99,9 +76,7 @@ export default function AuthPage({
       login(data.access_token, email);
     } catch (err) {
       const msg = err instanceof Error ? err.message.replace(/^\d+\s*/, "") : "";
-      const hint = (msg && /not a .* account/i.test(msg))
-        ? ` ${msg}. Switch the role tab to the correct one.`
-        : (msg || "Login failed - check email/password and that the API runs on :8000.");
+      const hint = msg || "Login failed - check email/password and that the API runs on :8000.";
       setError(need2fa ? "Invalid code - check your authenticator app and try again." : hint);
     } finally {
       setBusy(false);
@@ -196,30 +171,6 @@ export default function AuthPage({
               <h1 className="text-xl font-bold tracking-tight mt-2">Sign In to GradeForge</h1>
               <p className="text-sm text-gray-500 mt-1">Enter your authorized academic credentials.</p>
 
-              {/* Role selector */}
-              <div className="gf-row mt-4" style={{ background: "#eef2ff", borderRadius: "0.8rem", padding: 4 }} role="tablist" aria-label="Role">
-                {(Object.keys(ROLE_META) as Role[]).map((r) => (
-                  <button
-                    key={r}
-                    role="tab"
-                    aria-selected={role === r}
-                    onClick={() => setRole(r)}
-                    className="text-sm"
-                    style={{
-                      flex: 1,
-                      padding: "0.5rem",
-                      borderRadius: "0.6rem",
-                      background: role === r ? "#fff" : "transparent",
-                      color: role === r ? "#0f172a" : "#64748b",
-                      fontWeight: role === r ? 600 : 400,
-                      boxShadow: role === r ? "0 1px 4px rgba(15,23,42,0.12)" : "none",
-                    }}
-                  >
-                    {ROLE_META[r].tab}
-                  </button>
-                ))}
-              </div>
-
               <form onSubmit={submit} className="mt-4" style={{ display: "flex", flexDirection: "column", gap: "0.8rem" }}>
                 <div>
                   <div className="gf-row" style={{ justifyContent: "space-between", marginBottom: "0.3rem" }}>
@@ -291,28 +242,7 @@ export default function AuthPage({
                 </button>
               </form>
 
-              {/* SSO placeholder */}
-              <div className="mt-4">
-                <div className="gf-row" style={{ gap: "0.75rem" }}>
-                  <div style={{ flex: 1, height: 1, background: "#e5e7eb" }} />
-                  <span className="text-[11px] uppercase tracking-wider text-gray-400">Federated login · soon</span>
-                  <div style={{ flex: 1, height: 1, background: "#e5e7eb" }} />
-                </div>
-                <div className="gf-row mt-3" style={{ gap: "0.6rem" }}>
-                  {["Google Workspace", "Microsoft 365 Edu"].map((s) => (
-                    <button
-                      key={s}
-                      type="button"
-                      disabled
-                      title="Coming soon"
-                      className="text-sm text-gray-400"
-                      style={{ flex: 1, background: "#f8fafc", border: "1px dashed #e5e7eb", borderRadius: "0.8rem", padding: "0.6rem", cursor: "not-allowed" }}
-                    >
-                      {s} · soon
-                    </button>
-                  ))}
-                </div>
-              </div>
+              <p className="mt-4 text-center text-[11px] text-gray-400">Use your institutional email — students start immediately, staff accounts are activated after admin approval.</p>
 
               <div className="text-center mt-4">
                 <p className="text-sm text-gray-500">
@@ -370,6 +300,9 @@ function RegisterView({ onMode, onHome }: { onMode: (m: "login" | "register") =>
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
   const [busy, setBusy] = useState(false);
+  const [step, setStep] = useState(1);
+  const [done, setDone] = useState(false);
+  const [donePending, setDonePending] = useState(false);
 
   const inst = useQuery({ queryKey: ["institutions"], queryFn: () => api("/institutions") });
   const institutionId = (inst.data ?? [])[0]?.id ?? "";
@@ -377,9 +310,18 @@ function RegisterView({ onMode, onHome }: { onMode: (m: "login" | "register") =>
   const pw = passwordScore(password);
   const idMeta = REG_ID_META[role];
 
-  const steps = [first.trim() !== "" && last.trim() !== "", email.includes("@"), password.length >= 8 && password === confirm && honor];
+  const steps = [first.trim() !== "" && last.trim() !== "", email.includes("@"), password.length >= 8 && /[A-Za-z]/.test(password) && /\d/.test(password) && password === confirm && honor];
   const doneCount = steps.filter(Boolean).length;
   const progress = Math.round(((doneCount + 1) / 4) * 100);
+
+  function nextFrom2() {
+    if (first.trim().length < 1 || last.trim().length < 1) return setError("Enter your first and last name.");
+    if (!email.includes("@")) return setError("Enter a valid email address.");
+    if (password.length < 8) return setError("Password needs at least 8 characters.");
+    if (password !== confirm) return setError("Passwords do not match.");
+    setError("");
+    setStep(3);
+  }
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -396,13 +338,24 @@ function RegisterView({ onMode, onHome }: { onMode: (m: "login" | "register") =>
         method: "POST",
         body: JSON.stringify({ institution_id: institutionId || undefined, name: `${first.trim()} ${last.trim()}`, email, password, role, roll_number: rollId || undefined }),
       });
-      setSuccess(res?.message || (res?.pending_approval ? "Account pending admin approval." : "Account created. Verify your email, then sign in."));
-      setTimeout(() => onMode("login"), 1200);
+      setDonePending(!!res?.pending_approval);
+      setDone(true);
     } catch (err) {
       setError(err instanceof Error ? err.message.replace(/^\d+\s*/, "") : "Registration failed.");
     } finally {
       setBusy(false);
     }
+  }
+
+  if (done) {
+    return (
+      <RegisterDonePage
+        pending={donePending}
+        name={`${first.trim()} ${last.trim()}`.trim() || "there"}
+        onLogin={() => onMode("login")}
+        onHome={onHome}
+      />
+    );
   }
 
   const milestones = [
@@ -472,11 +425,12 @@ function RegisterView({ onMode, onHome }: { onMode: (m: "login" | "register") =>
             <div style={{ flex: "8", display: "flex", flexDirection: "column" }}>
               <div className="gf-row" style={{ justifyContent: "space-between" }}>
                 <h1 className="text-xl font-bold tracking-tight">Create Institutional Account</h1>
-                <span className="text-[11px] text-gray-400" style={{ background: "#f1f5f9", borderRadius: 999, padding: "0.25rem 0.7rem" }}>Step 1 of 2</span>
+                <span className="text-[11px] text-gray-400" style={{ background: "#f1f5f9", borderRadius: 999, padding: "0.25rem 0.7rem" }}>Step {step} of 3</span>
               </div>
               <p className="text-sm text-gray-500 mt-1">Join the GradeForge academic and evaluation network.</p>
 
-              <p className="text-xs font-semibold text-gray-700 mt-4 mb-1.5">Academic Role</p>
+              {step === 1 && (<div>
+              <p className="text-xs font-semibold text-gray-700 mt-4 mb-1.5">1 · Choose your role</p>
               <div className="gf-row" style={{ gap: "0.6rem", background: "#f1f5f9", borderRadius: "0.9rem", padding: 4, alignItems: "stretch" }}>
                 {REG_ROLES.map((r) => (
                   <button
@@ -499,8 +453,11 @@ function RegisterView({ onMode, onHome }: { onMode: (m: "login" | "register") =>
                   </button>
                 ))}
               </div>
+              <button type="button" onClick={() => { setError(""); setStep(2); }} className="gf-btn-primary mt-4" style={{ width: "100%" }}>Continue →</button>
+              </div>)}
 
               <form onSubmit={submit} className="mt-4" style={{ display: "flex", flexDirection: "column", gap: "0.8rem" }}>
+                {step === 2 && (<>
                 <div className="gf-row" style={{ gap: "0.6rem", alignItems: "stretch" }}>
                   <div style={{ flex: 1 }}>
                     <label className="text-xs font-semibold text-gray-700 block mb-1" htmlFor="firstName">First Name</label>
@@ -558,6 +515,26 @@ function RegisterView({ onMode, onHome }: { onMode: (m: "login" | "register") =>
                     <span style={{ color: /[^A-Za-z0-9]/.test(password) ? "#15803d" : undefined }}>{/[^A-Za-z0-9]/.test(password) ? "✓" : "○"} Special char</span>
                   </div>
                 </div>
+                {error && (
+                  <p className="text-xs text-red-600" style={{ background: "#fef2f2", border: "1px solid #fecaca", borderRadius: "0.8rem", padding: "0.65rem 0.85rem" }}>{error}</p>
+                )}
+                <div className="flex gap-2">
+                  <button type="button" onClick={() => setStep(1)} className="gf-btn-ghost" style={{ flex: 1 }}>Back</button>
+                  <button type="button" onClick={nextFrom2} className="gf-btn-primary" style={{ flex: 2 }}>Continue →</button>
+                </div>
+                </>)}
+
+                {step === 3 && (<>
+                <div style={{ background: "#f8fafc", borderRadius: "0.8rem", padding: "0.8rem 1rem" }}>
+                  <p className="text-[11px] font-semibold uppercase tracking-wider text-gray-500 mb-1.5">3 · Review &amp; accept</p>
+                  <div className="text-xs text-gray-700 space-y-1">
+                    <div className="flex justify-between"><span className="text-gray-400">Role</span><span className="font-semibold">{REG_ROLES.find((r) => r.key === role)?.title ?? role}</span></div>
+                    <div className="flex justify-between"><span className="text-gray-400">Name</span><span className="font-semibold">{first.trim()} {last.trim()}</span></div>
+                    <div className="flex justify-between"><span className="text-gray-400">Email</span><span className="font-semibold">{email}</span></div>
+                    <div className="flex justify-between"><span className="text-gray-400">Institution</span><span className="font-semibold">{institutionName}</span></div>
+                  </div>
+                </div>
+                <button type="button" onClick={() => setStep(2)} className="text-xs font-semibold text-blue-600 hover:underline self-start">← Back to details</button>
 
                 <label className="gf-row" style={{ gap: "0.6rem", alignItems: "flex-start", cursor: "pointer" }}>
                   <input type="checkbox" checked={honor} onChange={(e) => setHonor(e.target.checked)} className="w-4 h-4 accent-blue-600" style={{ marginTop: 2 }} />
@@ -584,6 +561,7 @@ function RegisterView({ onMode, onHome }: { onMode: (m: "login" | "register") =>
                 <button type="submit" disabled={busy} className="gf-btn-primary" style={{ width: "100%", opacity: busy ? 0.6 : 1 }}>
                   {busy ? "Creating account…" : "Complete Institutional Registration →"}
                 </button>
+                </>)}
                 <p className="text-sm text-gray-500 text-center">
                   Already have an account?{" "}
                   <button type="button" className="text-sm font-semibold text-blue-600 hover:underline" onClick={() => onMode("login")}>

@@ -140,8 +140,10 @@ def test_admin_deactivate_and_reactivate():
         assert off.status_code == 200
         assert off.json()["is_active"] is False
 
-        # Deactivated account cannot log in or call APIs.
-        assert client.post("/auth/login", json={"email": f"stu-{SUFFIX}@mail.com", "password": "password123"}).status_code == 401
+        # Deactivated account cannot log in (P0: specific 403).
+        r = client.post("/auth/login", json={"email": f"stu-{SUFFIX}@mail.com", "password": "password123"})
+        assert r.status_code == 403
+        assert "deactivated" in r.json()["detail"]
 
         on = client.patch(f"/users/{ids['student']}/status", json={"is_active": True},
                           headers={"Authorization": f"Bearer {token}"})

@@ -17,6 +17,7 @@ from app.models.models import (
     MarkChangelog,
     MarkComponent,
     Notification,
+    ResultPublication,
     Semester,
     StudentEnrollment,
     Subject,
@@ -46,6 +47,15 @@ def _register(institution_id: str, who: str, role: str) -> str:
         },
     )
     assert r.status_code == 201, r.text
+    if role in ("instructor", "hod"):
+        _db = SessionLocal()
+        try:
+            _u = _db.query(User).filter_by(email=email).first()
+            if _u:
+                _u.approval_status = "approved"
+                _db.commit()
+        finally:
+            _db.close()
     return client.post("/auth/login", json={"email": email, "password": "secret123"}).json()[
         "access_token"
     ]
@@ -128,7 +138,7 @@ def _scaffold(tag: str) -> dict:
     # PHY component + marks for sA (by tP); CHE component (by admin)
     comp = client.post("/marks/components",
                        json={"subject_id": ids["phy"], "name": "MST-1",
-                             "max_marks": 30, "weight_pct": 30},
+                             "max_marks": 30, "weight_pct": 100},
                        headers=_auth(tP)).json()
     assert client.post("/marks/entry",
                        json={"component_id": comp["id"],
@@ -155,6 +165,8 @@ def _cleanup(inst_ids):
         ids = [i for i in inst_ids if i]
         if not ids:
             return
+        db.query(ResultPublication).filter(ResultPublication.institution_id.in_(ids)).delete(
+            synchronize_session=False)
         db.query(Notification).filter(Notification.institution_id.in_(ids)).delete(
             synchronize_session=False)
         sess_ids = [x.id for x in db.query(AttendanceSession).filter(
@@ -240,6 +252,11 @@ def test_student_cannot_see_other_marks():
                           headers=_auth(s["sA"])).status_code == 403
         assert client.get(f"/marks/analytics/subject/{s['phy']}",
                           headers=_auth(s["sA"])).status_code == 403
+        # P1: marks are visible to students only after publishing.
+        pub = client.post("/marks/publish",
+                          json={"subject_id": s["phy"], "division_id": s["divA"]},
+                          headers=_auth(s["tP"]))
+        assert pub.status_code == 201, pub.text
         mine = client.get("/marks/mine", headers=_auth(s["sA"])).json()
         phy = next(v for v in mine["subjects"] if v["subject_id"] == s["phy"])
         assert phy["pct"] == 80.0  # own marks only (24/30)

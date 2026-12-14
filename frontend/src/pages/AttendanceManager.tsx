@@ -1,6 +1,8 @@
 import { useState, type FormEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { api } from "../lib/api";
+import { QRCodeSVG } from "qrcode.react";
+import { API_BASE, api } from "../lib/api";
+import { Countdown } from "../components/ui";
 
 const inputCls = "border rounded-lg px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-blue-500";
 const selectCls = `${inputCls} bg-white`;
@@ -15,19 +17,23 @@ type SessionRow = {
   session_type: string;
   session_date: string;
   is_active: boolean;
+  mode?: string;
   expires_at: string | null;
   marked_count: number;
   present_count: number;
   absent_count: number;
 };
 
-type RecRow = { user_id: string; user_name: string | null; status: string; marked_at: string | null };
+type RecRow = { user_id: string; user_name: string | null; status: string; method?: string; marked_at: string | null };
 
 function SessionCard({ token, s }: { token: string; s: SessionRow }) {
   const qc = useQueryClient();
   const [key, setKey] = useState<string | null>(null);
+  const [expiry, setExpiry] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
   const [absentId, setAbsentId] = useState("");
+  const [manualId, setManualId] = useState("");
+  const [projector, setProjector] = useState(false);
   const [msg, setMsg] = useState("");
 
   const status = useQuery({
@@ -40,6 +46,13 @@ function SessionCard({ token, s }: { token: string; s: SessionRow }) {
     queryFn: () => api(`/institute/student-enrollments?division_id=${s.division_id}`, token ?? ""),
     enabled: !!token && open,
   });
+  const qrQ = useQuery({
+    queryKey: [`/attendance/sessions/${s.id}/qr`, token],
+    queryFn: () => api(`/attendance/sessions/${s.id}/qr`, token ?? ""),
+    enabled: !!token && !!key,
+    refetchInterval: 15000,
+  });
+  const qrToken: string | null = qrQ.data?.token ?? null;
 
   const records: RecRow[] = status.data?.records ?? [];
   const enrolled: any[] = roster.data ?? [];
@@ -51,6 +64,7 @@ function SessionCard({ token, s }: { token: string; s: SessionRow }) {
     try {
       const res = await api(`/attendance/sessions/${s.id}/start`, token, { method: "POST" });
       setKey(res.key);
+      setExpiry(res.expires_at ?? null);
       qc.invalidateQueries({ queryKey: ["/attendance/today"] });
     } catch (err) {
       setMsg(err instanceof Error ? err.message : "Start failed");
@@ -60,6 +74,7 @@ function SessionCard({ token, s }: { token: string; s: SessionRow }) {
   async function close() {
     await api(`/attendance/sessions/${s.id}/close`, token, { method: "POST" });
     setKey(null);
+    setExpiry(null);
     qc.invalidateQueries({ queryKey: ["/attendance/today"] });
   }
 
@@ -73,6 +88,28 @@ function SessionCard({ token, s }: { token: string; s: SessionRow }) {
         body: JSON.stringify({ session_id: s.id, user_id: absentId, status: "ABSENT" }),
       });
       setAbsentId("");
+      status.refetch();
+      qc.invalidateQueries({ queryKey: ["/attendance/today"] });
+    } catch (err) {
+      setMsg(err instanceof Error ? err.message : "Failed");
+    }
+  }
+
+  async function markManual(e: FormEvent) {
+    e.preventDefault();
+    if (!manualId) return;
+    const reason = window.prompt("Reason for manual attendance:");
+    if (!reason?.trim()) {
+      setMsg("A reason is required for manual attendance.");
+      return;
+    }
+    setMsg("");
+    try {
+      await api(`/attendance/sessions/${s.id}/manual`, token, {
+        method: "POST",
+        body: JSON.stringify({ user_id: manualId, reason: reason.trim() }),
+      });
+      setManualId("");
       status.refetch();
       qc.invalidateQueries({ queryKey: ["/attendance/today"] });
     } catch (err) {
@@ -106,9 +143,28 @@ function SessionCard({ token, s }: { token: string; s: SessionRow }) {
       </div>
 
       {key && (
-        <div className="mt-3 bg-gray-900 text-white rounded-xl p-4 text-center">
-          <div className="text-[11px] text-gray-400 uppercase tracking-widest mb-1">display this key</div>
-          <div className="text-4xl font-mono font-bold tracking-[0.3em]">{key}</div>
+        <div className="mt-3 bg-gray-900 text-white rounded-xl p-4">
+          <div className="flex items-center justify-center gap-6 flex-wrap">
+            <div className="text-center">
+              <div className="text-[11px] text-gray-400 uppercase tracking-widest mb-1">display this key</div>
+              <div className="text-4xl font-mono font-bold tracking-[0.3em]">{key}</div>
+              {expiry && <div className="text-xs text-gray-300 mt-1">expires in <Countdown to={expiry} /></div>}
+            </div>
+            {qrToken && (
+              <div className="text-center">
+                <div className="bg-white rounded-lg p-2 inline-block"><QRCodeSVG value={qrToken} size={132} /></div>
+                <div className="mt-1">
+                  <button onClick={() => setProjector(true)} className="text-[11px] px-2 py-1 rounded-lg bg-white/10 hover:bg-white/20 border border-white/20">Project QR</button>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+      {projector && qrToken && (
+        <div className="fixed inset-0 z-50 bg-black/90 flex flex-col items-center justify-center gap-4" onClick={() => setProjector(false)}>
+          <div className="bg-white rounded-2xl p-4"><QRCodeSVG value={qrToken} size={320} /></div>
+          <p className="text-gray-300 text-xs">Tap anywhere to close</p>
         </div>
       )}
       {msg && <p className="text-[11px] text-red-600 mt-2">{msg}</p>}
@@ -119,12 +175,13 @@ function SessionCard({ token, s }: { token: string; s: SessionRow }) {
             <p className="text-[11px] text-gray-400">Nobody marked yet.</p>
           ) : (
             <table className="w-full text-xs">
-              <thead><tr className="text-left text-gray-400 border-b"><th className="pb-1">Student</th><th className="pb-1">Status</th><th className="pb-1">Marked at</th></tr></thead>
+              <thead><tr className="text-left text-gray-400 border-b"><th className="pb-1">Student</th><th className="pb-1">Status</th><th className="pb-1">Method</th><th className="pb-1">Marked at</th></tr></thead>
               <tbody>
                 {records.map((r) => (
                   <tr key={r.user_id} className="border-b last:border-0">
                     <td className="py-1.5 font-medium text-gray-900">{r.user_name ?? r.user_id}</td>
                     <td className={`py-1.5 font-semibold ${r.status === "PRESENT" ? "text-green-700" : "text-red-600"}`}>{r.status}</td>
+                    <td className="py-1.5 text-gray-500">{r.method === "qr" ? "▦ QR" : r.method === "manual" ? "✎ manual" : "key"}</td>
                     <td className="py-1.5 text-gray-400">{r.marked_at?.slice(11, 16) ?? "—"}</td>
                   </tr>
                 ))}
@@ -140,6 +197,15 @@ function SessionCard({ token, s }: { token: string; s: SessionRow }) {
               <button className="px-3 py-2 bg-red-50 hover:bg-red-100 text-red-700 rounded-lg text-xs font-medium border border-red-200">Mark absent</button>
             </form>
           )}
+          {unmarked.length > 0 && (
+            <form onSubmit={markManual} className="flex gap-2 items-center">
+              <select value={manualId} onChange={(e) => setManualId(e.target.value)} className={`${selectCls} flex-1`}>
+                <option value="">— mark a student present manually —</option>
+                {unmarked.map((u: any) => <option key={u.user_id} value={u.user_id}>{u.student_name}</option>)}
+              </select>
+              <button className="px-3 py-2 bg-green-50 hover:bg-green-100 text-green-700 rounded-lg text-xs font-medium border border-green-200">Manual present</button>
+            </form>
+          )}
         </div>
       )}
     </div>
@@ -151,6 +217,7 @@ export default function AttendanceManager({ token }: { token: string }) {
   const [subjectId, setSubjectId] = useState("");
   const [divisionId, setDivisionId] = useState("");
   const [stype, setStype] = useState("ENTRY");
+  const [mode, setMode] = useState("both");
   const [msg, setMsg] = useState("");
 
   const today = useQuery({
@@ -182,7 +249,7 @@ export default function AttendanceManager({ token }: { token: string }) {
     try {
       await api("/attendance/sessions", token, {
         method: "POST",
-        body: JSON.stringify({ subject_id: subjectId, division_id: divisionId, session_type: stype }),
+        body: JSON.stringify({ subject_id: subjectId, division_id: divisionId, session_type: stype, mode }),
       });
       qc.invalidateQueries({ queryKey: ["/attendance/today"] });
     } catch (err) {
@@ -214,7 +281,37 @@ export default function AttendanceManager({ token }: { token: string }) {
             <option value="EXIT">EXIT</option>
           </select>
         </label>
+        <label className="text-[11px] text-gray-500 font-medium flex flex-col gap-1">
+          <span>Mode</span>
+          <select value={mode} onChange={(e) => setMode(e.target.value)} className={selectCls}>
+            <option value="both">Key + QR</option>
+            <option value="key">Key only</option>
+            <option value="qr">QR only</option>
+          </select>
+        </label>
         <button className={btnCls}>Create session</button>
+        <button
+          type="button"
+          disabled={!subjectId}
+          onClick={async () => {
+            try {
+              const res = await fetch(`${API_BASE}/attendance/subject/${subjectId}/export.csv`, {
+                headers: token ? { Authorization: `Bearer ${token}` } : {},
+              });
+              if (!res.ok) throw new Error(`Export failed (${res.status})`);
+              const url = URL.createObjectURL(await res.blob());
+              const a = document.createElement("a");
+              a.href = url; a.download = `attendance-${subjectId}.csv`;
+              document.body.appendChild(a); a.click(); a.remove();
+              URL.revokeObjectURL(url);
+            } catch (err) {
+              setMsg(err instanceof Error ? err.message : "Export failed");
+            }
+          }}
+          className="px-3 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-lg text-xs font-medium border disabled:opacity-40"
+        >
+          Export CSV
+        </button>
         {msg && <p className="text-[11px] text-red-600 w-full">{msg}</p>}
       </form>
 

@@ -18,6 +18,15 @@ def _register(institution_id: str, who: str) -> str:
         "email": email, "password": "secret123", "role": "instructor",
     })
     assert r.status_code == 201, r.text
+    if True:  # test helper: approve pending staff
+        _db = SessionLocal()
+        try:
+            _u = _db.query(User).filter_by(email=email).first()
+            if _u:
+                _u.approval_status = "approved"
+                _db.commit()
+        finally:
+            _db.close()
     token = client.post("/auth/login", json={"email": email, "password": "secret123"}).json()["access_token"]
     return token
 

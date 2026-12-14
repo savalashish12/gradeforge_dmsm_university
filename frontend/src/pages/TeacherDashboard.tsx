@@ -1,9 +1,12 @@
 import { useState, type FormEvent } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
+import { useUrlTab } from "../lib/useUrlTab";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../lib/api";
 import { useStore } from "../store";
 import RubricBuilder from "../components/RubricBuilder";
 import { StatusBadge } from "../components/StatusBadge";
+import { DataTable, StatCard, type StatTone } from "../components/ui";
 import EvalView from "./EvalView";
 import Analytics from "./Analytics";
 import AttendanceManager from "./AttendanceManager.tsx";
@@ -13,6 +16,9 @@ import ClassPerformance from "./ClassPerformance.tsx";
 import NotificationList from "./NotificationList.tsx";
 import NotificationBell from "../components/NotificationBell.tsx";
 import ProfilePage from "./ProfilePage.tsx";
+import HelpdeskPage from "./HelpdeskPage";
+import TeacherSubjects from "./TeacherSubjects";
+import AlertsPage from "./AlertsPage";
 
 type Assignment = { id: string; name: string; rubric_id: string | null };
 type Rubric = { id: string; name: string; assignment_type: string; version: number };
@@ -31,6 +37,23 @@ type SubmissionRow = {
   eval_status: string | null;
 };
 
+const TEACHER_NAV = [
+  ["overview", "Overview"],
+  ["review", "Review Queue"],
+  ["assignments", "Assignments"],
+  ["rubrics", "Rubrics"],
+  ["analytics", "Analytics"],
+  ["attendance", "Attendance"],
+  ["attendance-export", "Attendance Export"],
+  ["gradebook", "Gradebook"],
+  ["subjects", "My Subjects"],
+  ["alerts", "Alerts"],
+  ["performance", "Performance"],
+  ["notifications", "Inbox"],
+  ["helpdesk", "Helpdesk"],
+  ["profile", "Profile"],
+] as const;
+
 type FlaggedRow = {
   id: string;
   submission_id: string;
@@ -43,7 +66,7 @@ type FlaggedRow = {
   created_at: string | null;
 };
 
-function TeacherOverview({ token, onNav }: { token: string; onNav: (t: "review" | "performance" | "assignments" | "notifications") => void }) {
+function TeacherOverview({ token, onNav }: { token: string; onNav: (t: "review" | "performance" | "assignments" | "notifications" | "subjects") => void }) {
   const flagged = useQuery({
     queryKey: ["/evaluations/flagged?status=pending", token],
     queryFn: () => api("/evaluations/flagged?status=pending", token ?? ""),
@@ -66,26 +89,25 @@ function TeacherOverview({ token, onNav }: { token: string; onNav: (t: "review" 
   });
 
   const subjects = new Set(((pairs.data ?? []) as any[]).map((p: any) => p.subject_id)).size;
-  const cards = [
-    { label: "Pending reviews", value: (flagged.data ?? []).length, go: () => onNav("review"), hot: (flagged.data ?? []).length > 0 },
-    { label: "Flagged students", value: (atRisk.data ?? []).length, go: () => onNav("performance"), hot: (atRisk.data ?? []).length > 0 },
-    { label: "My subjects", value: subjects, go: () => onNav("assignments"), hot: false },
-    { label: "Unread notifications", value: notifs.data?.unread_count ?? "…", go: () => onNav("notifications"), hot: false },
+  const cards: { label: string; value: React.ReactNode; go: () => void; tone: StatTone; hint: string }[] = [
+    { label: "Pending reviews", value: (flagged.data ?? []).length, go: () => onNav("review"), tone: (flagged.data ?? []).length > 0 ? "accent" : "tint", hint: "Tap to review flagged evaluations" },
+    { label: "Flagged students", value: (atRisk.data ?? []).length, go: () => onNav("performance"), tone: (atRisk.data ?? []).length > 0 ? "rose" : "tint", hint: "Students needing support" },
+    { label: "My subjects", value: subjects, go: () => onNav("subjects"), tone: "primary", hint: "Classes you teach" },
+    { label: "Unread notifications", value: notifs.data?.unread_count ?? "…", go: () => onNav("notifications"), tone: "violet", hint: "Inbox messages" },
   ];
   const recent = ((notifs.data?.notifications ?? []) as any[]).slice(0, 5);
   return (
     <div className="p-6 max-w-4xl mx-auto space-y-6">
-      <h1 className="text-xl font-bold text-gray-900">Overview</h1>
+      <div
+        className="rounded-2xl p-5 text-white shadow-lg shadow-indigo-900/25 transition hover:shadow-xl hover:-translate-y-0.5 duration-200"
+        style={{ background: "linear-gradient(120deg,#1E2A78 0%,#31439f 55%,#4f46e5 110%)" }}
+      >
+        <h1 className="text-xl font-bold">Overview</h1>
+        <p className="text-xs text-indigo-100/85 mt-1">Reviews waiting, students to support, and your classes at a glance.</p>
+      </div>
       <div className="grid grid-cols-2 gap-3">
         {cards.map((c) => (
-          <button
-            key={c.label}
-            onClick={c.go}
-            className={`bg-white border rounded-2xl p-5 shadow-xs text-center hover:border-blue-300 transition ${c.hot ? "border-amber-300" : ""}`}
-          >
-            <div className={`text-2xl font-bold ${c.hot ? "text-amber-600" : "text-gray-900"}`}>{c.value}</div>
-            <div className="text-[11px] text-gray-500 mt-1">{c.label} →</div>
-          </button>
+          <StatCard key={c.label} label={c.label} value={c.value} hint={c.hint} tone={c.tone} onClick={c.go} />
         ))}
       </div>
       <section className="bg-white border rounded-2xl p-5 shadow-xs">
@@ -143,41 +165,33 @@ function ReviewQueue({ token, filter, onFilter, onOpen }: {
           {filter === "pending" ? "Queue is clear — no inconsistent evaluations waiting. ✓" : "Nothing in this view."}
         </p>
       ) : (
-        <div className="bg-white border rounded-2xl overflow-hidden shadow-xs">
-          <table className="w-full text-xs">
-            <thead>
-              <tr className="text-left text-gray-400 border-b bg-gray-50/50">
-                <th className="p-3">Assignment</th>
-                <th className="p-3">Student</th>
-                <th className="p-3">Score</th>
-                <th className="p-3">Status</th>
-                <th className="p-3 text-right">Review</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((r) => (
-                <tr key={r.id} className="border-b last:border-0 hover:bg-gray-50/50">
-                  <td className="p-3 font-medium text-gray-900">{r.assignment_name}</td>
-                  <td className="p-3 text-gray-600">{r.student_name}</td>
-                  <td className="p-3 font-semibold">{r.final_score ?? "—"}</td>
-                  <td className="p-3">
-                    <span className={`font-semibold px-2 py-0.5 rounded-full border text-[11px] ${
-                      r.status === "FLAGGED"
-                        ? "bg-amber-100 text-amber-800 border-amber-200"
-                        : "bg-green-100 text-green-700 border-green-200"
-                    }`}>
-                      {r.status === "FLAGGED" ? (r.reviewed ? "FLAGGED · seen" : "FLAGGED · new") : r.status}
-                    </span>
-                  </td>
-                  <td className="p-3 text-right">
-                    <button onClick={() => onOpen(r.id)} className="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-semibold">
+        <div className="bg-white border border-indigo-100 rounded-2xl p-3 shadow-xs">
+          <DataTable
+            columns={[
+              { key: "assignment_name", label: "Assignment", render: (r: any) => <span className="font-medium text-gray-900">{r.assignment_name}</span> },
+              { key: "student_name", label: "Student", render: (r: any) => <span className="text-gray-600">{r.student_name}</span> },
+              { key: "final_score", label: "Score", render: (r: any) => <span className="font-semibold">{r.final_score ?? "—"}</span> },
+              {
+                key: "status", label: "Status", render: (r: any) => (
+                  <span className={`font-semibold px-2 py-0.5 rounded-full border text-[11px] ${r.status === "FLAGGED" ? "bg-amber-100 text-amber-800 border-amber-200" : "bg-green-100 text-green-700 border-green-200"}`}>
+                    {r.status === "FLAGGED" ? (r.reviewed ? "FLAGGED · seen" : "FLAGGED · new") : r.status}
+                  </span>
+                ),
+              },
+              {
+                key: "id", label: "Review", render: (r: any) => (
+                  <span className="flex justify-end">
+                    <button onClick={() => onOpen(r.id)} className="px-3 py-1.5 text-white rounded-lg font-semibold transition hover:brightness-110 active:scale-[0.98]" style={{ background: "linear-gradient(135deg,#1E2A78,#31439f)" }}>
                       Open review →
                     </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+                  </span>
+                ),
+              },
+            ]}
+            rows={rows as any}
+            searchKey="student_name"
+            emptyTitle="Nothing in this view."
+          />
         </div>
       )}
     </div>
@@ -253,10 +267,27 @@ function TeacherSelfMark({ token }: { token: string }) {
 export default function TeacherDashboard() {
   const { token, email, logout } = useStore();
   const queryClient = useQueryClient();
-  const [tab, setTab] = useState<"overview" | "review" | "assignments" | "rubrics" | "analytics" | "attendance" | "gradebook" | "performance" | "notifications" | "profile">("overview");
+  const [tab, setTab] = useUrlTab<"overview" | "review" | "assignments" | "rubrics" | "analytics" | "attendance" | "attendance-export" | "gradebook" | "performance" | "subjects" | "alerts" | "notifications" | "helpdesk" | "profile">(
+    "/teacher",
+    "overview",
+    ["overview", "review", "assignments", "rubrics", "analytics", "attendance", "attendance-export", "gradebook", "performance", "subjects", "alerts", "notifications", "helpdesk", "profile"],
+  );
+  const location = useLocation();
+  const navigate = useNavigate();
   const [selectedAssignmentId, setSelectedAssignmentId] = useState<string | null>(null);
-  const [activeEvalId, setActiveEvalId] = useState<string | null>(null);
+  // Deep link /teacher/eval/:id derived during render (back/forward included);
+  // in-page picks set pickedEvalId. Closing a URL eval returns to the review tab.
+  const urlEvalId = location.pathname.match(/^\/teacher\/eval\/([^/]+)/)?.[1] ?? null;
+  const [pickedEvalId, setPickedEvalId] = useState<string | null>(null);
+  const activeEvalId = urlEvalId ?? pickedEvalId;
+  const setActiveEvalId = (id: string | null) => {
+    setPickedEvalId(id);
+    if (id === null && urlEvalId) navigate("/teacher/review");
+  };
+  const teacherSubjectIdFromUrl = location.pathname.match(/^\/teacher\/subjects\/([^/]+)/)?.[1] ?? null;
+  // Deep link /teacher/eval/:id opens the review on first load.
   const [reviewFilter, setReviewFilter] = useState<"all" | "pending" | "done">("pending");
+  const [drawer, setDrawer] = useState(false);
 
   const [aname, setAname] = useState("");
   const [arubric, setArubric] = useState("");
@@ -293,6 +324,13 @@ export default function TeacherDashboard() {
   });
 
   const submissions: SubmissionRow[] = submissionsQuery.data ?? [];
+
+  const flaggedQ = useQuery({
+    queryKey: ["/evaluations/flagged?status=pending", token],
+    queryFn: () => api("/evaluations/flagged?status=pending", token ?? ""),
+    enabled: !!token,
+  });
+  const flaggedCount = (flaggedQ.data ?? []).length;
 
   async function createAssignment(e: FormEvent) {
     e.preventDefault();
@@ -361,95 +399,131 @@ export default function TeacherDashboard() {
     );
   }
 
+  const sidebarBg = "linear-gradient(180deg,#121a52 0%,#1E2A78 42%,#2b3a9e 100%)";
+  const navButtonCls = (isActive: boolean) =>
+    `w-full text-left px-3 py-2 rounded-xl text-xs transition duration-200 flex items-center justify-between gap-2 ${
+      isActive
+        ? "text-indigo-950 font-bold shadow-lg shadow-black/25 hover:brightness-110"
+        : "text-indigo-100/85 hover:bg-white/10 hover:text-white hover:translate-x-0.5"
+    }`;
+  const navButtonStyle = (isActive: boolean) =>
+    isActive ? { background: "linear-gradient(120deg,#F5A524,#fbbf24)" } : undefined;
+
   return (
-    <div className="flex h-screen text-sm bg-gray-50">
-      {/* Left Sidebar */}
-      <aside className="w-64 border-r bg-white p-4 flex flex-col shrink-0">
+    <div className="flex h-screen text-sm" style={{ background: "#f7f8fc" }}>
+      {/* Left Sidebar (desktop) */}
+      <aside className="w-64 border-r border-indigo-950/40 text-white p-4 hidden lg:flex flex-col shrink-0" style={{ background: sidebarBg }}>
         <div className="flex-1 min-h-0 overflow-y-auto">
           <div className="flex justify-between items-center mb-3">
             <div className="flex items-center gap-2">
-              <div className="w-7 h-7 rounded-lg bg-blue-600 text-white flex items-center justify-center font-bold text-xs">
+              <div className="w-8 h-8 rounded-lg text-indigo-950 flex items-center justify-center font-bold text-xs shadow-md" style={{ background: "linear-gradient(135deg,#F5A524,#fbbf24)" }}>
                 GF
               </div>
-              <h2 className="font-bold text-gray-900">GradeForge</h2>
+              <div>
+                <h2 className="font-bold text-white leading-tight">GradeForge</h2>
+                <p className="text-[10px] text-indigo-200/80 leading-tight">DMSM University</p>
+              </div>
             </div>
-            <button onClick={logout} className="text-xs text-gray-400 hover:text-red-600 underline">
+            <button onClick={logout} className="text-xs text-indigo-200/80 hover:text-rose-200 underline transition">
               logout
             </button>
           </div>
-          <p className="text-xs text-gray-500 mb-4 pb-2 border-b flex items-center justify-between gap-2">
-            <span className="truncate">{email} · <span className="font-semibold text-blue-700">Instructor</span></span>
+          <p className="text-xs text-indigo-100/85 mb-4 pb-2 border-b border-white/10 flex items-center justify-between gap-2">
+            <span className="truncate">{email} · <span className="font-semibold text-amber-300">Instructor</span></span>
             <NotificationBell token={token ?? ""} />
           </p>
 
-          <nav className="space-y-0.5 mb-4" aria-label="Teacher sections">
-            {(
-              [
-                ["overview", "Overview"],
-                ["review", "Review Queue"],
-                ["assignments", "Assignments"],
-                ["rubrics", "Rubrics"],
-                ["analytics", "Analytics"],
-                ["attendance", "Attendance"],
-                ["gradebook", "Gradebook"],
-                ["performance", "Performance"],
-                ["notifications", "Inbox"],
-                ["profile", "Profile"],
-              ] as const
-            ).map(([key, label]) => (
+          <nav className="space-y-1 mb-4" aria-label="Teacher sections">
+            {TEACHER_NAV.map(([key, label]) => (
               <button
                 key={key}
                 onClick={() => setTab(key)}
-                className={`w-full text-left px-3 py-1.5 rounded-lg text-xs transition ${
-                  tab === key
-                    ? "bg-blue-50 text-blue-700 font-semibold border border-blue-200"
-                    : "text-gray-600 hover:bg-gray-100"
-                }`}
+                aria-current={tab === key ? "page" : undefined}
+                className={navButtonCls(tab === key)}
+                style={navButtonStyle(tab === key)}
               >
-                {label}
+                <span>{label}</span>
+                {key === "review" && flaggedCount > 0 && (
+                  <span className={`min-w-5 h-5 px-1 rounded-full text-[10px] font-bold flex items-center justify-center ${tab === key ? "bg-indigo-950 text-amber-300" : "bg-amber-400 text-indigo-950 animate-pulse"}`} aria-label={`${flaggedCount} pending reviews`}>
+                    {flaggedCount > 99 ? "99+" : flaggedCount}
+                  </span>
+                )}
               </button>
             ))}
           </nav>
 
           {tab === "assignments" && (
             <div className="space-y-1">
-              <div className="text-[11px] font-semibold text-gray-400 uppercase tracking-wider mb-2">
+              <div className="text-[11px] font-semibold text-indigo-200/70 uppercase tracking-wider mb-2">
                 Assignments ({rows.length})
               </div>
               {rows.map((a) => (
                 <div
                   key={a.id}
                   onClick={() => setSelectedAssignmentId(a.id)}
-                  className={`px-3 py-2 rounded-xl text-xs flex items-center justify-between cursor-pointer transition ${
+                  className={`px-3 py-2 rounded-xl text-xs flex items-center justify-between cursor-pointer transition hover:translate-x-0.5 ${
                     a.id === activeAssignmentId
-                      ? "bg-blue-50 text-blue-800 font-semibold border border-blue-200"
-                      : "text-gray-700 hover:bg-gray-100"
+                      ? "bg-white/15 text-white font-semibold border border-white/25"
+                      : "text-indigo-100/85 hover:bg-white/10"
                   }`}
                 >
                   <span className="truncate max-w-36">{a.name}</span>
                   {a.rubric_id ? (
-                    <span className="text-[10px] text-green-700 bg-green-100 px-1.5 py-0.5 rounded">
+                    <span className="text-[10px] text-emerald-800 bg-emerald-100 px-1.5 py-0.5 rounded font-semibold">
                       rubric ✓
                     </span>
                   ) : (
-                    <span className="text-[10px] text-gray-400">no rubric</span>
+                    <span className="text-[10px] text-indigo-200/70">no rubric</span>
                   )}
                 </div>
               ))}
               {rows.length === 0 && (
-                <p className="text-xs text-gray-400 italic">No assignments yet.</p>
+                <p className="text-xs text-indigo-200/70 italic">No assignments yet.</p>
               )}
             </div>
           )}
         </div>
 
-        <div className="text-[11px] text-gray-400 pt-4 mt-4 border-t">
+        <div className="text-[11px] text-indigo-200/70 pt-4 mt-4 border-t border-white/10">
           GradeForge v0.1.0 · Teacher
         </div>
       </aside>
 
+      {/* Mobile drawer */}
+      {drawer && (
+        <div className="fixed inset-0 z-40 lg:hidden">
+          <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" onClick={() => setDrawer(false)} />
+          <aside className="absolute left-0 top-0 bottom-0 w-64 p-4 overflow-y-auto text-white shadow-2xl" style={{ background: sidebarBg }}>
+            <div className="flex justify-between items-center mb-3">
+              <span className="font-bold">GradeForge</span>
+              <button onClick={() => setDrawer(false)} aria-label="Close menu" className="text-indigo-100 text-lg leading-none w-8 h-8 rounded-lg bg-white/10 hover:bg-white/20 transition">✕</button>
+            </div>
+            <p className="text-xs text-indigo-100/85 mb-3 pb-2 border-b border-white/10 truncate">{email}</p>
+            <nav className="space-y-1" aria-label="Teacher sections">
+              {TEACHER_NAV.map(([key, label]) => (
+                <button key={key} onClick={() => { setTab(key); setDrawer(false); }} className={navButtonCls(tab === key)} style={navButtonStyle(tab === key)}>
+                  <span>{label}</span>
+                  {key === "review" && flaggedCount > 0 && (
+                    <span className="min-w-5 h-5 px-1 rounded-full bg-amber-400 text-indigo-950 text-[10px] font-bold flex items-center justify-center">{flaggedCount > 99 ? "99+" : flaggedCount}</span>
+                  )}
+                </button>
+              ))}
+            </nav>
+            <button onClick={logout} className="mt-4 text-xs text-rose-200 underline">logout</button>
+          </aside>
+        </div>
+      )}
+
       {/* Main Panel */}
-      <main className="flex-1 overflow-y-auto">
+      <main className="flex-1 overflow-y-auto min-w-0">
+        <div className="lg:hidden sticky top-0 z-20 flex items-center justify-between gap-2 px-4 py-3 text-white shadow-lg" style={{ background: sidebarBg }}>
+          <span className="font-bold text-sm">GradeForge · Teacher</span>
+          <span className="flex items-center gap-2">
+            <NotificationBell token={token ?? ""} />
+            <button onClick={() => setDrawer(true)} aria-label="Open menu" className="px-2.5 py-1.5 border border-white/30 rounded-lg text-xs font-semibold bg-white/10 hover:bg-white/20 transition">Menu</button>
+          </span>
+        </div>
+        <div key={tab} className="gf-page-enter gf-main-content">
         {tab === "overview" && <TeacherOverview token={token ?? ""} onNav={(t) => setTab(t)} />}
 
         {tab === "review" && (
@@ -528,63 +602,46 @@ export default function TeacherDashboard() {
                   No submissions received for this assignment yet.
                 </div>
               ) : (
-                <table className="w-full text-xs">
-                  <thead>
-                    <tr className="text-left text-gray-400 border-b">
-                      <th className="pb-2.5">Student</th>
-                      <th className="pb-2.5">File</th>
-                      <th className="pb-2.5">Submitted</th>
-                      <th className="pb-2.5">Status</th>
-                      <th className="pb-2.5">Score</th>
-                      <th className="pb-2.5 text-right">Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {submissions.map((sub) => (
-                      <tr key={sub.id} className="border-b last:border-0 hover:bg-gray-50/80 transition">
-                        <td className="py-3 font-medium text-gray-900">
-                          <div>{sub.student_name}</div>
-                          <div className="text-[10px] text-gray-400">{sub.student_email}</div>
-                        </td>
-                        <td className="py-3 text-gray-600">{sub.file}</td>
-                        <td className="py-3 text-gray-400">
-                          {sub.submitted_at?.slice(0, 16).replace("T", " ") ?? "—"}
-                        </td>
-                        <td className="py-3">
-                          <div className="flex items-center gap-1.5">
-                            <StatusBadge status={sub.status} />
-                            {sub.consistency_flag && (
-                              <span className="text-[10px] bg-amber-100 text-amber-800 px-1.5 py-0.5 rounded font-semibold border border-amber-200">
-                                Δ &gt; 8
-                              </span>
-                            )}
-                          </div>
-                        </td>
-                        <td className="py-3 font-bold text-gray-800">
-                          {sub.final_score !== null ? `${sub.final_score}%` : "—"}
-                        </td>
-                        <td className="py-3 text-right">
+                <DataTable
+                  columns={[
+                    {
+                      key: "student_name", label: "Student", render: (sub: any) => (
+                        <span><span className="font-medium text-gray-900 block">{sub.student_name}</span><span className="text-[10px] text-gray-400">{sub.student_email}</span></span>
+                      ),
+                    },
+                    { key: "file", label: "File", render: (sub: any) => <span className="text-gray-600">{sub.file}</span> },
+                    { key: "submitted_at", label: "Submitted", render: (sub: any) => <span className="text-gray-400">{sub.submitted_at?.slice(0, 16).replace("T", " ") ?? "—"}</span> },
+                    {
+                      key: "status", label: "Status", render: (sub: any) => (
+                        <span className="flex items-center gap-1.5">
+                          <StatusBadge status={sub.status} />
+                          {sub.consistency_flag && (
+                            <span className="text-[10px] bg-amber-100 text-amber-800 px-1.5 py-0.5 rounded font-semibold border border-amber-200">Δ &gt; 8</span>
+                          )}
+                        </span>
+                      ),
+                    },
+                    { key: "final_score", label: "Score", render: (sub: any) => <span className="font-bold text-gray-800">{sub.final_score !== null ? `${sub.final_score}%` : "—"}</span> },
+                    {
+                      key: "id", label: "Actions", render: (sub: any) => (
+                        <span className="flex justify-end">
                           {sub.evaluation_id ? (
-                            <button
-                              onClick={() => setActiveEvalId(sub.evaluation_id)}
-                              className="px-3 py-1 bg-blue-50 text-blue-700 hover:bg-blue-100 rounded-lg font-medium border border-blue-200 transition"
-                            >
+                            <button onClick={() => setActiveEvalId(sub.evaluation_id)} className="px-3 py-1 bg-indigo-50 text-indigo-700 hover:bg-indigo-100 rounded-lg font-medium border border-indigo-200 transition active:scale-[0.98]">
                               Review & Diff →
                             </button>
                           ) : (
-                            <button
-                              onClick={() => handleSingleEval(sub.id)}
-                              disabled={evaluating || !activeAssignment?.rubric_id}
-                              className="px-3 py-1 bg-gray-100 text-gray-700 hover:bg-gray-200 rounded-lg font-medium border disabled:opacity-50 transition"
-                            >
+                            <button onClick={() => handleSingleEval(sub.id)} disabled={evaluating || !activeAssignment?.rubric_id} className="px-3 py-1 bg-gray-100 text-gray-700 hover:bg-gray-200 rounded-lg font-medium border disabled:opacity-50 transition active:scale-[0.98]">
                               Run Eval
                             </button>
                           )}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+                        </span>
+                      ),
+                    },
+                  ]}
+                  rows={submissions as any}
+                  searchKey="student_name"
+                  emptyTitle="No submissions match your search."
+                />
               )}
             </div>
           </div>
@@ -631,8 +688,18 @@ export default function TeacherDashboard() {
             <AttendanceManager token={token ?? ""} />
             <div>
               <h2 className="text-sm font-semibold text-gray-700 mb-2">Class history</h2>
-              <AttendanceHistory token={token ?? ""} />
+              <AttendanceHistory token={token ?? ""} showExport />
             </div>
+          </div>
+        )}
+
+        {tab === "attendance-export" && (
+          <div className="p-6 max-w-4xl mx-auto space-y-6">
+            <div>
+              <h1 className="text-xl font-bold text-gray-900">Attendance Export</h1>
+              <p className="text-xs text-gray-500 mt-1">Pick a subject, then export its attendance register as CSV.</p>
+            </div>
+            <AttendanceHistory token={token ?? ""} showExport />
           </div>
         )}
 
@@ -657,11 +724,30 @@ export default function TeacherDashboard() {
           </div>
         )}
 
+        {tab === "subjects" && (
+          <div className="p-6 max-w-4xl mx-auto space-y-6">
+            <TeacherSubjects key={teacherSubjectIdFromUrl ?? "list"} token={token ?? ""} initialSelectedId={teacherSubjectIdFromUrl ?? undefined} />
+          </div>
+        )}
+
+        {tab === "alerts" && (
+          <div className="p-6 max-w-4xl mx-auto space-y-6">
+            <AlertsPage token={token ?? ""} />
+          </div>
+        )}
+
+        {tab === "helpdesk" && (
+          <div className="p-6 max-w-6xl mx-auto space-y-6">
+            <HelpdeskPage token={token ?? ""} />
+          </div>
+        )}
+
         {tab === "profile" && (
           <div className="p-6 max-w-4xl mx-auto space-y-6">
             <ProfilePage token={token ?? ""} />
           </div>
         )}
+        </div>
       </main>
     </div>
   );

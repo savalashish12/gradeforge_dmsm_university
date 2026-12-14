@@ -193,7 +193,7 @@ def test_reset_password_short_password():
     try:
         resp = client.post("/auth/reset-password", json={"token": "short-token", "new_password": "123"})
         assert resp.status_code == 400
-        assert "at least 6 characters" in resp.json()["detail"]
+        assert "at least 8 characters" in resp.json()["detail"]
     finally:
         _cleanup([inst_id], [user_id], [token_id])
 

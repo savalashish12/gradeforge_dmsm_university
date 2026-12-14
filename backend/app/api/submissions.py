@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 
 from app.core.auth import get_current_user, require_roles
 from app.core.database import get_db
+from app.core.uploads import UPLOAD_ROOT, random_stored_name, validate_submission_upload
 from app.models.models import Assignment, Evaluation, Submission, User
 from app.services import pipeline
 from app.tasks.runner import batch_eval_task, eval_task, publish_event, subscribe_submission
@@ -18,13 +19,14 @@ router = APIRouter()
 
 staff = require_roles("instructor", "admin")
 
-UPLOAD_ROOT = Path(r"F:\GradeForge\uploads")
+# UPLOAD_ROOT, ALLOWED_EXT semantics live in app.core.uploads (shared helper).
 ALLOWED_EXT = {".pdf", ".docx"}
-MAX_BYTES = 15 * 1024 * 1024  # 15 MB
+MAX_BYTES = 10 * 1024 * 1024  # 10 MB (P9 cap)
 
 
 @router.post("/submissions/upload", status_code=201)
 async def upload_submission(
+    background_tasks: BackgroundTasks,
     assignment_id: str = Form(...),
     file: UploadFile = File(...),
     user: User = Depends(get_current_user),
@@ -37,17 +39,13 @@ async def upload_submission(
         raise HTTPException(403, "Wrong institution")
 
     original = Path(file.filename or "").name  # strip any client-sent directories
-    if Path(original).suffix.lower() not in ALLOWED_EXT:
-        raise HTTPException(400, "Only PDF or DOCX files are accepted")
-
     data = await file.read()
-    if not data:
-        raise HTTPException(400, "Empty file")
-    if len(data) > MAX_BYTES:
-        raise HTTPException(400, "File larger than 15 MB")
+    # P9 shared helper: extension allow-list + content signature + 10 MB cap.
+    suffix = validate_submission_upload(original, data)
 
     submission_id = str(uuid4())
-    dest = UPLOAD_ROOT / submission_id / original
+    # Random stored name (original name kept only as display metadata).
+    dest = UPLOAD_ROOT / submission_id / random_stored_name(suffix)
     dest.parent.mkdir(parents=True, exist_ok=True)
     dest.write_bytes(data)
 
@@ -56,10 +54,14 @@ async def upload_submission(
         assignment_id=assignment_id,
         user_id=user.id,
         file_path=str(dest),
+        original_filename=original,
         status="QUEUED",
     )
     db.add(sub)
     db.commit()
+
+    # C: auto-queue AI evaluation on upload (manual evaluate remains as retry).
+    background_tasks.add_task(eval_task, sub.id)
 
     return {"id": sub.id, "status": "QUEUED", "file": original}
 
@@ -90,8 +92,9 @@ def my_submissions(user: User = Depends(get_current_user), db: Session = Depends
             "id": s.id,
             "assignment_id": s.assignment_id,
             "assignment_name": aname,
-            "file": Path(s.file_path).name,
+            "file": s.original_filename or Path(s.file_path).name,
             "status": s.status,
+            "failure_reason": s.failure_reason,
             "submitted_at": s.submitted_at.isoformat() if s.submitted_at else None,
             "evaluation_id": e.id if e else None,
             "evaluation": (
@@ -141,8 +144,9 @@ def assignment_submissions(
             "student_id": s.user_id,
             "student_name": uname,
             "student_email": uemail,
-            "file": Path(s.file_path).name,
+            "file": s.original_filename or Path(s.file_path).name,
             "status": s.status,
+            "failure_reason": s.failure_reason,
             "submitted_at": s.submitted_at.isoformat() if s.submitted_at else None,
             "evaluation_id": e.id if e else None,
             "final_score": e.final_score if e else None,
@@ -238,6 +242,36 @@ def evaluate_submission(
         return res
     except ValueError as e:
         raise HTTPException(400, str(e))
+    except Exception as e:
+        # P9: a failed run must land on FAILED with a reason, never PROCESSING.
+        sub.status = "FAILED"
+        sub.failure_reason = str(e)[:500]
+        db.commit()
+        publish_event(submission_id, {"submission_id": submission_id, "status": "FAILED", "error": str(e), "terminal": True})
+        raise HTTPException(500, f"Evaluation failed: {e}")
+
+
+@router.post("/submissions/{submission_id}/retry", summary="Retry a failed evaluation")
+def retry_submission(
+    submission_id: str,
+    background_tasks: BackgroundTasks,
+    user: User = Depends(staff),
+    db: Session = Depends(get_db),
+):
+    """Re-queue a FAILED submission for evaluation (staff only)."""
+    sub = db.get(Submission, submission_id)
+    if not sub:
+        raise HTTPException(404, "Submission not found")
+    assignment = db.get(Assignment, sub.assignment_id)
+    if not assignment or assignment.institution_id != user.institution_id:
+        raise HTTPException(403, "Wrong institution")
+    if sub.status != "FAILED":
+        raise HTTPException(409, f"Only FAILED submissions can be retried (current: {sub.status})")
+    sub.status = "QUEUED"
+    sub.failure_reason = None
+    db.commit()
+    background_tasks.add_task(eval_task, sub.id)
+    return {"id": sub.id, "status": "QUEUED"}
 
 
 @router.post("/assignments/{assignment_id}/evaluate-batch")

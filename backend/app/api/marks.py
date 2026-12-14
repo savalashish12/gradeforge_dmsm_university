@@ -20,9 +20,11 @@ from app.core.database import get_db
 from app.core.scope import require_subject_in_scope
 from app.models.models import (
     Course,
+    Division,
     Mark,
     MarkChangelog,
     MarkComponent,
+    ResultPublication,
     Semester,
     StudentEnrollment,
     Subject,
@@ -31,10 +33,15 @@ from app.models.models import (
 )
 from app.services.marks_engine import (
     calculate_grade,
+    cgpa,
+    grade_for,
     overall_pct,
+    pass_mark,
     subject_class_stats,
     subject_pct,
+    term_result,
 )
+from app.services.audit import write_audit
 from app.services.notification_service import notify_many
 
 router = APIRouter(prefix="/marks", tags=["marks"])
@@ -67,6 +74,12 @@ def _subject_scope(db: Session, subject_id: str, user: User) -> Subject:
     if course.institution_id != user.institution_id:
         raise HTTPException(403, "Wrong institution")
     return sub
+
+
+def _wing_for_subject(db: Session, subject: Subject) -> str | None:
+    sem = db.get(Semester, subject.semester_id)
+    course = db.get(Course, sem.course_id) if sem else None
+    return (course.wing if course and course.wing else None)
 
 
 def _component_scope(db: Session, component_id: str, user: User) -> MarkComponent:
@@ -112,6 +125,50 @@ def _comp_out(c: MarkComponent) -> dict:
         "weight_pct": c.weight_pct,
         "component_type": c.component_type,
     }
+
+
+def _weight_total(db: Session, subject_id: str) -> float:
+    rows = db.query(MarkComponent.weight_pct).filter_by(subject_id=subject_id).all()
+    return round(sum(float(r[0] or 0) for r in rows), 2)
+
+
+def _is_published(db: Session, institution_id: str, subject_id: str, division_id: str | None) -> bool:
+    if not division_id:
+        return False
+    return (
+        db.query(ResultPublication.id)
+        .filter_by(institution_id=institution_id, subject_id=subject_id, division_id=division_id)
+        .first()
+        is not None
+    )
+
+
+def _pub_out(p: ResultPublication) -> dict:
+    return {
+        "id": p.id,
+        "subject_id": p.subject_id,
+        "division_id": p.division_id,
+        "published_by": p.published_by,
+        "published_at": p.published_at.isoformat() if p.published_at else None,
+    }
+
+
+def _student_published_subjects(db: Session, user: User) -> list[tuple[Subject, str | None]]:
+    """(subject, enrollment division) pairs visible to a student: published only."""
+    enrs = db.query(StudentEnrollment).filter_by(
+        user_id=user.id, institution_id=user.institution_id
+    ).all()
+    div_by_sem = {e.semester_id: e.division_id for e in enrs}
+    if not div_by_sem:
+        return []
+    subjects = (
+        db.query(Subject).filter(Subject.semester_id.in_(div_by_sem.keys())).order_by(Subject.name).all()
+    )
+    return [
+        (s, div_by_sem[s.semester_id])
+        for s in subjects
+        if _is_published(db, user.institution_id, s.id, div_by_sem[s.semester_id])
+    ]
 
 
 # ---------------------------------------------------------------------------
@@ -253,6 +310,7 @@ class EntryRow(BaseModel):
 class EntryIn(BaseModel):
     component_id: str
     rows: list[EntryRow]
+    reason: str | None = None  # required when editing published marks (P1)
 
 
 @router.post("/entry")
@@ -284,6 +342,17 @@ def enter_marks(
         _require_enrolled(db, sub, r.user_id, user.institution_id)
         students[r.user_id] = stu
 
+    # P1 publish gate: editing a published subject needs a reason (stored in changelog).
+    sem_id = sub.semester_id
+    for r in body.rows:
+        enr = db.query(StudentEnrollment).filter_by(
+            user_id=r.user_id, semester_id=sem_id, institution_id=user.institution_id
+        ).first()
+        div_id = enr.division_id if enr else None
+        if _is_published(db, user.institution_id, comp.subject_id, div_id) and not (body.reason or "").strip():
+            raise HTTPException(400, "Editing published marks requires a reason")
+    reason = (body.reason or "").strip() or None
+
     created = updated = unchanged = 0
     for r in body.rows:
         m = (
@@ -303,7 +372,7 @@ def enter_marks(
             db.flush()
             db.add(MarkChangelog(
                 mark_id=m.id, action="CREATE",
-                old_value=None, new_value=r.marks_obtained, changed_by=user.id,
+                old_value=None, new_value=r.marks_obtained, changed_by=user.id, reason=reason,
             ))
             created += 1
         elif m.marks_obtained == r.marks_obtained:
@@ -314,7 +383,7 @@ def enter_marks(
             m.recorded_by = user.id
             db.add(MarkChangelog(
                 mark_id=m.id, action="UPDATE",
-                old_value=old, new_value=r.marks_obtained, changed_by=user.id,
+                old_value=old, new_value=r.marks_obtained, changed_by=user.id, reason=reason,
             ))
             updated += 1
     db.commit()
@@ -325,6 +394,73 @@ def enter_marks(
                 "MARKS", link=f"marks:{comp.subject_id}")
     db.commit()
     return {"component_id": comp.id, "created": created, "updated": updated, "unchanged": unchanged}
+
+
+# ---------------------------------------------------------------------------
+# P1: result publishing gate
+# ---------------------------------------------------------------------------
+
+
+class PublishIn(BaseModel):
+    subject_id: str
+    division_id: str
+
+
+@router.post("/publish", status_code=201)
+def publish_result(body: PublishIn, user: User = Depends(staff_instructor), db: Session = Depends(get_db)):
+    sub = _subject_scope(db, body.subject_id, user)
+    _require_teacher_of_subject(db, body.subject_id, user)
+    require_subject_in_scope(db, body.subject_id, user)
+    sem, course = _chain(db, sub)
+    div = db.get(Division, body.division_id)
+    if not div or div.semester_id != sem.id:
+        raise HTTPException(400, "Division does not belong to this subject's semester")
+    total = _weight_total(db, sub.id)
+    if abs(total - 100.0) > 0.01:
+        raise HTTPException(400, f"Component weights must sum to 100 before publishing (currently {total})")
+    existing = (
+        db.query(ResultPublication)
+        .filter_by(institution_id=course.institution_id, subject_id=sub.id, division_id=div.id)
+        .first()
+    )
+    if existing:
+        return {**_pub_out(existing), "already_published": True, "weight_total": total}
+    pub = ResultPublication(
+        institution_id=course.institution_id,
+        subject_id=sub.id,
+        division_id=div.id,
+        published_by=user.id,
+    )
+    db.add(pub)
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        existing = (
+            db.query(ResultPublication)
+            .filter_by(institution_id=course.institution_id, subject_id=sub.id, division_id=div.id)
+            .first()
+        )
+        if existing:
+            return {**_pub_out(existing), "already_published": True, "weight_total": total}
+        raise
+    db.refresh(pub)
+    write_audit(db, user, "marks_publish", "result_publication", pub.id, {"subject_id": sub.id, "division_id": div.id})
+    db.commit()
+    return {**_pub_out(pub), "already_published": False, "weight_total": total}
+
+
+@router.get("/publications")
+def list_publications(
+    subject_id: str,
+    user: User = Depends(staff_instructor),
+    db: Session = Depends(get_db),
+):
+    sub = _subject_scope(db, subject_id, user)
+    _require_teacher_of_subject(db, subject_id, user)
+    require_subject_in_scope(db, subject_id, user)
+    pubs = db.query(ResultPublication).filter_by(subject_id=sub.id).order_by(ResultPublication.published_at).all()
+    return {"subject_id": sub.id, "weight_total": _weight_total(db, sub.id), "publications": [_pub_out(p) for p in pubs]}
 
 
 # ---------------------------------------------------------------------------
@@ -357,12 +493,17 @@ def _own_subject_view(db: Session, user: User, subject: Subject) -> dict:
         {"obtained": marks.get(c.id, 0), "max_marks": c.max_marks, "weight_pct": c.weight_pct}
         for c in comps
     ])
+    wing = _wing_for_subject(db, subject)
+    gf = grade_for(pct, wing)
     return {
         "subject_id": subject.id,
         "subject_name": subject.name,
+        "wing": wing,
+        "credits": subject.credits or 0,
+        "points": gf["points"],
         "components": rows,
         "pct": pct,
-        "grade": calculate_grade(pct),
+        "grade": gf["grade"],
     }
 
 
@@ -370,19 +511,42 @@ def _own_subject_view(db: Session, user: User, subject: Subject) -> dict:
 def my_marks(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     if user.role != "student":
         raise HTTPException(403, "Only students have personal marks")
+    subjects = [s for s, _div in _student_published_subjects(db, user)]
+    views = [_own_subject_view(db, user, s) for s in subjects]
+    pcts = [v["pct"] for v in views]
+    overall = overall_pct(pcts)
+    wing = next((v.get("wing") for v in views if v.get("wing")), None)
+    return {"subjects": views, "wing": wing, "overall_pct": overall, "overall_grade": calculate_grade(overall, wing)}
+
+
+@router.get("/mine/subjects")
+def my_subjects(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    """All enrolled subjects for the student, with published flag + view when published."""
+    if user.role != "student":
+        raise HTTPException(403, "Only students have subjects")
+    pairs = _student_published_subjects(db, user)
+    published_ids = {s.id for s, _ in pairs}
+    div_by_sem = {s.semester_id: d for s, d in pairs}
     enrs = db.query(StudentEnrollment).filter_by(
         user_id=user.id, institution_id=user.institution_id
     ).all()
     sem_ids = {e.semester_id for e in enrs}
     subjects = (
         db.query(Subject).filter(Subject.semester_id.in_(sem_ids)).order_by(Subject.name).all()
-        if sem_ids
-        else []
+        if sem_ids else []
     )
-    views = [_own_subject_view(db, user, s) for s in subjects]
-    pcts = [v["pct"] for v in views]
-    overall = overall_pct(pcts)
-    return {"subjects": views, "overall_pct": overall, "overall_grade": calculate_grade(overall)}
+    out = []
+    for s in subjects:
+        if s.id in published_ids:
+            out.append({**_own_subject_view(db, user, s), "published": True})
+        else:
+            wing = _wing_for_subject(db, s)
+            out.append({
+                "subject_id": s.id, "subject_name": s.name, "wing": wing,
+                "credits": s.credits or 0, "points": None, "components": [],
+                "pct": None, "grade": None, "published": False,
+            })
+    return {"subjects": out}
 
 
 @router.get("/mine/semester/{semester_id}")
@@ -395,16 +559,78 @@ def my_semester_marks(
     if not sem:
         raise HTTPException(404, "Semester not found")
     _require_enrolled_for_semester(db, sem, user)
-    subjects = db.query(Subject).filter_by(semester_id=sem.id).order_by(Subject.name).all()
+    enr = db.query(StudentEnrollment).filter_by(
+        user_id=user.id, semester_id=sem.id, institution_id=user.institution_id
+    ).first()
+    div_id = enr.division_id if enr else None
+    subjects = [
+        s for s in db.query(Subject).filter_by(semester_id=sem.id).order_by(Subject.name).all()
+        if _is_published(db, user.institution_id, s.id, div_id)
+    ]
     views = [_own_subject_view(db, user, s) for s in subjects]
     pcts = [v["pct"] for v in views]
     overall = overall_pct(pcts)
+    wing = next((v.get("wing") for v in views if v.get("wing")), None)
     return {
         "semester_id": sem.id,
         "semester_name": sem.name,
+        "wing": wing,
         "subjects": views,
         "overall_pct": overall,
-        "overall_grade": calculate_grade(overall),
+        "overall_grade": calculate_grade(overall, wing),
+    }
+
+
+@router.get("/mine/transcript")
+def my_transcript(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    if user.role != "student":
+        raise HTTPException(403, "Only students have a transcript")
+    pairs = _student_published_subjects(db, user)
+    by_sem: dict[str, list[Subject]] = {}
+    for sub, _div in pairs:
+        by_sem.setdefault(sub.semester_id, []).append(sub)
+    terms = []
+    all_inputs: list[dict] = []
+    backlogs = []
+    wing_out = None
+    for sem_id in sorted(by_sem, key=lambda sid: (db.get(Semester, sid).course_id if db.get(Semester, sid) else "", db.get(Semester, sid).number if db.get(Semester, sid) else 0)):
+        sem = db.get(Semester, sem_id)
+        if not sem:
+            continue
+        course = db.get(Course, sem.course_id)
+        wing = course.wing if course else None
+        wing_out = wing_out or wing
+        views = [_own_subject_view(db, user, s) for s in by_sem[sem_id]]
+        inputs = [{"pct": v["pct"], "credits": v["credits"]} for v in views]
+        all_inputs.extend(inputs)
+        tr = term_result(inputs, wing)
+        threshold = pass_mark(wing)
+        for v in views:
+            if v["pct"] < threshold:
+                backlogs.append({
+                    "subject_id": v["subject_id"], "subject_name": v["subject_name"],
+                    "name": v["subject_name"], "pct": v["pct"], "credits": v["credits"],
+                })
+        terms.append({
+            "semester_id": sem.id,
+            "term_label": sem.name or f"{course.name if course else ''} Sem {sem.number}",
+            "wing": wing,
+            "overall_pct": tr["overall_pct"],
+            "sgpa": tr["sgpa"],
+            "result": tr["result"],
+            "failed_subjects": [views[i]["subject_name"] for i in tr["failed"]],
+            "subjects": [
+                {"name": v["subject_name"], "subject_name": v["subject_name"], "subject_id": v["subject_id"],
+                 "credits": v["credits"], "pct": v["pct"], "grade": v["grade"], "points": v["points"]}
+                for v in views
+            ],
+        })
+    return {
+        "wing": wing_out,
+        "terms": terms,
+        "cgpa": cgpa(all_inputs, wing_out) if wing_out != "junior" else None,
+        "backlogs": backlogs,
+        "backlog_count": len(backlogs),
     }
 
 
@@ -470,10 +696,18 @@ def subject_summary(
     _require_teacher_of_subject(db, subject_id, user)
     require_subject_in_scope(db, subject_id, user)
     comps, students = _subject_roster_view(db, sub)
-    stats = subject_class_stats([s["pct"] for s in students])
+    wing = _wing_for_subject(db, sub)
+    for s in students:
+        s["grade"] = calculate_grade(s["pct"], wing)
+    stats = subject_class_stats([s["pct"] for s in students], wing)
+    pubs = db.query(ResultPublication).filter_by(subject_id=sub.id).all()
     return {
         "subject_id": sub.id,
         "subject_name": sub.name,
+        "wing": wing,
+        "weight_total": _weight_total(db, sub.id),
+        "published": bool(pubs),
+        "published_divisions": [p.division_id for p in pubs],
         "components": comps,
         "students": students,
         "stats": stats,
@@ -513,6 +747,93 @@ def subject_analytics(
         "stats": stats,
         "grade_distribution": dist,
         "component_averages": comp_avgs,
+    }
+
+
+@router.get("/class/{division_id}/result-analysis")
+def class_result_analysis(
+    division_id: str,
+    user: User = Depends(staff_instructor),
+    db: Session = Depends(get_db),
+):
+    div = db.get(Division, division_id)
+    if not div:
+        raise HTTPException(404, "Division not found")
+    sem = db.get(Semester, div.semester_id)
+    course = db.get(Course, sem.course_id) if sem else None
+    if not sem or not course or course.institution_id != user.institution_id:
+        raise HTTPException(404, "Division not found")
+    if user.role == "instructor":
+        teaches = (
+            db.query(TeacherSubject)
+            .filter_by(user_id=user.id, division_id=div.id, institution_id=user.institution_id)
+            .first()
+        )
+        if not teaches:
+            raise HTTPException(403, "You do not teach this division")
+    elif user.role == "hod":
+        if user.department_id and course.department_id != user.department_id:
+            raise HTTPException(403, "Outside your department")
+    wing = course.wing
+    threshold = pass_mark(wing)
+    subjects = [
+        s for s in db.query(Subject).filter_by(semester_id=sem.id).order_by(Subject.name).all()
+        if _weight_total(db, s.id) > 0
+    ]
+    enrs = db.query(StudentEnrollment).filter_by(division_id=div.id, institution_id=user.institution_id).all()
+    student_objs = {}
+    if enrs:
+        student_objs = {
+            u.id: u for u in db.query(User).filter(
+                User.id.in_([e.user_id for e in enrs]), User.institution_id == user.institution_id
+            ).all()
+        }
+    rows = []
+    failures: dict[str, int] = {s.id: 0 for s in subjects}
+    for e in enrs:
+        stu = student_objs.get(e.user_id)
+        if not stu:
+            continue
+        pcts = []
+        for s in subjects:
+            comps = db.query(MarkComponent).filter_by(subject_id=s.id).all()
+            comp_ids = [c.id for c in comps]
+            got = {}
+            if comp_ids:
+                got = {m.component_id: m.marks_obtained for m in db.query(Mark).filter(
+                    Mark.component_id.in_(comp_ids), Mark.user_id == stu.id
+                ).all()}
+            pct = subject_pct([
+                {"obtained": got.get(c.id, 0), "max_marks": c.max_marks, "weight_pct": c.weight_pct}
+                for c in comps
+            ])
+            pcts.append(pct)
+            if pct < threshold:
+                failures[s.id] = failures.get(s.id, 0) + 1
+        overall = overall_pct(pcts)
+        rows.append({
+            "user_id": stu.id,
+            "student_name": stu.name,
+            "overall_pct": overall,
+            "grade": calculate_grade(overall, wing),
+            "failed": sum(1 for p in pcts if p < threshold),
+        })
+    total = len(rows)
+    passed = sum(1 for r in rows if r["failed"] == 0)
+    toppers = sorted(rows, key=lambda r: r["overall_pct"], reverse=True)[:5]
+    return {
+        "division_id": div.id,
+        "division_name": div.name,
+        "wing": wing,
+        "student_count": total,
+        "pass_percent": round(passed / total * 100, 2) if total else 0.0,
+        "average_pct": round(sum(r["overall_pct"] for r in rows) / total, 2) if total else 0.0,
+        "toppers": toppers,
+        "subject_failures": [
+            {"subject_id": s.id, "subject_name": s.name, "failure_count": failures.get(s.id, 0)}
+            for s in subjects
+        ],
+        "students": rows,
     }
 
 
@@ -559,6 +880,7 @@ def mark_changelog(
                 "old_value": cl.old_value,
                 "new_value": cl.new_value,
                 "changed_by": changers.get(cl.changed_by, "—"),
+                "reason": cl.reason,
             }
             for cl, _, comp, student in rows
         ],

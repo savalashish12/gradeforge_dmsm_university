@@ -1,0 +1,8 @@
+# Ruff gate for CI: syntax errors + undefined names (real breakage).
+# Style-level rules (unused imports, line length) are intentionally not gated
+# for this codebase; tighten SELECT as the code is cleaned up.
+line-length = 120
+target-version = "py312"
+
+[lint]
+select = ["E9", "F63", "F7", "F82"]

@@ -691,13 +691,11 @@ class TeacherSubjectIn(BaseModel):
 @router.get("/teachers")
 def list_teachers(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     """Users with role=instructor in this institution (for assignment dropdowns)."""
-    rows = (
-        db.query(User)
-        .filter_by(institution_id=user.institution_id, role="instructor")
-        .order_by(User.name)
-        .all()
-    )
-    return [{"id": u.id, "name": u.name, "email": u.email} for u in rows]
+    q = db.query(User).filter_by(institution_id=user.institution_id, role="instructor")
+    if user.role == "hod" and user.department_id:
+        q = q.filter_by(department_id=user.department_id)
+    rows = q.order_by(User.name).all()
+    return [{"id": u.id, "name": u.name, "email": u.email, "department_id": u.department_id} for u in rows]
 
 
 @router.get("/students")

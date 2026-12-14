@@ -129,58 +129,68 @@ function Courses({ token, qc }: { token: string; qc: ReturnType<typeof useQueryC
   const [dur, setDur] = useState("3");
   const [wing, setWing] = useState("ug");
   const [termType, setTermType] = useState("semester");
+  const [filterWing, setFilterWing] = useState("all");
+  const [editId, setEditId] = useState<string | null>(null);
+  const [e, setE] = useState<any>({});
   const rows = useList(token, "/institute/courses").data as any[] ?? [];
   const deps = useList(token, "/institute/departments").data as any[] ?? [];
 
-  async function create(e: FormEvent) {
-    e.preventDefault();
+  async function create(ev: FormEvent) {
+    ev.preventDefault();
     if (!name.trim()) return;
     await api("/institute/courses", token, { method: "POST", body: JSON.stringify({ name: name.trim(), code: code || null, department_id: depId || null, duration_years: parseInt(dur) || 3, wing, term_type: termType }) });
     setName(""); setCode(""); setDepId(""); setDur("3"); setWing("ug"); setTermType("semester"); qc.invalidateQueries({ queryKey: ["/institute/courses"] });
   }
-  async function del(id: string) {
-    await api(`/institute/courses/${id}`, token, { method: "DELETE" });
-    qc.invalidateQueries({ queryKey: ["/institute/courses"] });
+  async function save(id: string) {
+    await api(`/institute/courses/${id}`, token, { method: "PUT", body: JSON.stringify({ name: e.name, code: e.code || null, department_id: e.department_id || null, duration_years: parseInt(e.duration_years) || 1, wing: e.wing || null, term_type: e.term_type || "semester" }) });
+    setEditId(null); qc.invalidateQueries({ queryKey: ["/institute/courses"] });
   }
+  async function del(id: string) { await api(`/institute/courses/${id}`, token, { method: "DELETE" }); qc.invalidateQueries({ queryKey: ["/institute/courses"] }); }
+  const shown = rows.filter((c:any) => filterWing === "all" ? true : (c.wing ?? "") === filterWing);
 
   return (
     <>
+      <div className="bg-blue-50 border border-blue-100 rounded-2xl p-3 text-xs text-blue-800">DMSM hierarchy: <b>Junior</b> = annual (11th/12th). <b>UG/PG</b> = semester-based. Set wing + term type per programme.</div>
       <form onSubmit={create} className="bg-white border rounded-2xl p-4 shadow-xs flex gap-3 items-end flex-wrap">
-        <Field label="Programme name" value={name} onChange={(e) => setName(e.target.value)} placeholder="BSc CS / MCA / HSC Science" />
-        <Field label="Code" value={code} onChange={(e) => setCode(e.target.value)} placeholder="BSC-CS" />
-        <Sel label="Department" value={depId} onChange={(e) => setDepId(e.target.value)}>
-          <option value="">- optional -</option>
-          {deps.map((d: any) => <option key={d.id} value={d.id}>{d.name}</option>)}
+        <Field label="Programme name" value={name} onChange={(ev) => setName(ev.target.value)} placeholder="BSc CS / MCA / HSC Science" />
+        <Field label="Code" value={code} onChange={(ev) => setCode(ev.target.value)} placeholder="BSC-CS" />
+        <Sel label="Department" value={depId} onChange={(ev) => setDepId(ev.target.value)}><option value="">- optional -</option>{deps.map((d: any) => <option key={d.id} value={d.id}>{d.name}</option>)}</Sel>
+        <Sel label="Wing" value={wing} onChange={(ev) => { setWing(ev.target.value); setTermType(ev.target.value === "junior" ? "annual" : "semester"); }}>
+          <option value="junior">Junior (11-12)</option><option value="ug">UG</option><option value="pg">PG</option>
         </Sel>
-        <Sel label="Wing" value={wing} onChange={(e) => { setWing(e.target.value); setTermType(e.target.value === "junior" ? "annual" : "semester"); }}>
-          <option value="junior">Junior (11-12)</option>
-          <option value="ug">UG</option>
-          <option value="pg">PG</option>
-        </Sel>
-        <Sel label="Term type" value={termType} onChange={(e) => setTermType(e.target.value)}>
-          <option value="annual">Annual</option>
-          <option value="semester">Semester</option>
-        </Sel>
-        <Field label="Years" value={dur} onChange={(e) => setDur(e.target.value)} placeholder="3" type="number" min={1} max={10} />
-        <button className={btnCls}>Add</button>
+        <Sel label="Term type" value={termType} onChange={(ev) => setTermType(ev.target.value)}><option value="annual">Annual</option><option value="semester">Semester</option></Sel>
+        <Field label="Years" value={dur} onChange={(ev) => setDur(ev.target.value)} placeholder="3" type="number" min={1} max={10} />
+        <button className={btnCls}>Add programme</button>
       </form>
       <div className="bg-white border rounded-2xl p-4 shadow-xs">
+        <div className="flex items-center justify-between mb-3"><div className="text-xs text-gray-500">Programmes ({shown.length})</div>
+          <Sel label="Filter wing" value={filterWing} onChange={(ev)=>setFilterWing(ev.target.value)}><option value="all">All wings</option><option value="junior">Junior</option><option value="ug">UG</option><option value="pg">PG</option></Sel>
+        </div>
         <table className="w-full text-xs">
-          <thead><tr className="text-gray-400 border-b"><Th>Programme</Th><Th>Wing</Th><Th>Term</Th><Th>Department</Th><Th>Duration</Th><Th className="text-right">Actions</Th></tr></thead>
+          <thead><tr className="text-gray-400 border-b"><Th>Programme</Th><Th>Wing</Th><Th>Term</Th><Th>Department</Th><Th>Years</Th><Th className="text-right">Actions</Th></tr></thead>
           <tbody>
-            {rows.map((c) => (
+            {shown.map((c:any) => editId === c.id ? (
+              <tr key={c.id} className="border-b bg-blue-50">
+                <Td><input className={inputCls} value={e.name||""} onChange={(x)=>setE({...e,name:x.target.value})} /></Td>
+                <Td><select className={inputCls} value={e.wing||"ug"} onChange={(x)=>setE({...e,wing:x.target.value, term_type: x.target.value==="junior"?"annual":e.term_type})}><option value="junior">junior</option><option value="ug">ug</option><option value="pg">pg</option></select></Td>
+                <Td><select className={inputCls} value={e.term_type||"semester"} onChange={(x)=>setE({...e,term_type:x.target.value})}><option value="annual">annual</option><option value="semester">semester</option></select></Td>
+                <Td><select className={inputCls} value={e.department_id||""} onChange={(x)=>setE({...e,department_id:x.target.value})}><option value="">-</option>{deps.map((d:any)=><option key={d.id} value={d.id}>{d.name}</option>)}</select></Td>
+                <Td><input className={inputCls} style={{width:70}} value={e.duration_years ?? ""} onChange={(x)=>setE({...e,duration_years:x.target.value})} /></Td>
+                <Td className="text-right space-x-2"><button onClick={()=>save(c.id)} className="text-blue-600 underline text-xs">save</button><button onClick={()=>setEditId(null)} className="text-gray-400 underline text-xs">cancel</button></Td>
+              </tr>
+            ) : (
               <tr key={c.id} className="border-b last:border-0 hover:bg-gray-50/80">
                 <Td className="font-medium text-gray-900">{c.name} <span className="text-gray-400">{c.code ? `(${c.code})` : ""}</span></Td>
-                <Td className="text-gray-600">{c.wing ?? "-"}</Td>
+                <Td><span className={`px-2 py-0.5 rounded-full text-[10px] font-semibold ${c.wing==="junior"?"bg-amber-100 text-amber-800":c.wing==="pg"?"bg-purple-100 text-purple-800":"bg-green-100 text-green-800"}`}>{c.wing ?? "-"}</span></Td>
                 <Td className="text-gray-600">{c.term_type ?? "semester"}</Td>
                 <Td className="text-gray-500">{c.department_name ?? "-"}</Td>
                 <Td className="text-gray-500">{c.duration_years ?? "-"}</Td>
-                <Td className="text-right"><Confirm onYes={() => del(c.id)} label="delete" /></Td>
+                <Td className="text-right space-x-2"><button onClick={()=>{setEditId(c.id); setE({...c});}} className="text-blue-600 underline text-xs">edit</button><Confirm onYes={() => del(c.id)} label="delete" /></Td>
               </tr>
             ))}
           </tbody>
         </table>
-        {rows.length === 0 && <Empty msg="No programmes yet." />}
+        {shown.length === 0 && <Empty msg="No programmes yet." />}
       </div>
     </>
   );
@@ -207,26 +217,32 @@ function AcademicYears({ token, qc }: { token: string; qc: ReturnType<typeof use
 
 function Semesters({ token, qc }: { token: string; qc: ReturnType<typeof useQueryClient> }) {
   const [courseId,setCourseId]=useState(""); const [yearId,setYearId]=useState(""); const [name,setName]=useState(""); const [num,setNum]=useState("1");
+  const [wingFilter,setWingFilter]=useState("all");
   const courses = useList(token,"/institute/courses").data as any[] ?? [];
   const years = useList(token,"/institute/academic-years").data as any[] ?? [];
   const rows = useList(token,`/institute/semesters${courseId?`?course_id=${courseId}`:""}`).data as any[] ?? [];
   const selectedCourse = courses.find((c:any)=>c.id===courseId);
   const termLabel = selectedCourse?.term_type === "annual" ? "Annual term (Year)" : "Semester";
-  async function create(e:FormEvent){ e.preventDefault(); if(!courseId||!yearId||!name.trim()) return; await api("/institute/semesters",token,{method:"POST", body:JSON.stringify({academic_year_id:yearId, course_id:courseId, name:name.trim(), number:parseInt(num)||1})}); setName(""); setNum("1"); qc.invalidateQueries({queryKey:[`/institute/semesters${courseId?`?course_id=${courseId}`:""}`]}); }
-  async function del(id:string){ await api(`/institute/semesters/${id}`,token,{method:"DELETE"}); qc.invalidateQueries({queryKey:[`/institute/semesters${courseId?`?course_id=${courseId}`:""}`]}); }
+  async function create(e:FormEvent){ e.preventDefault(); if(!courseId||!yearId||!name.trim()) return; await api("/institute/semesters",token,{method:"POST", body:JSON.stringify({academic_year_id:yearId, course_id:courseId, name:name.trim(), number:parseInt(num)||1})}); setName(""); setNum(String((parseInt(num)||1)+1)); qc.invalidateQueries({queryKey:[`/institute/semesters${courseId?`?course_id=${courseId}`:""}`]}); qc.invalidateQueries({queryKey:["/institute/semesters"]}); }
+  async function del(id:string){ await api(`/institute/semesters/${id}`,token,{method:"DELETE"}); qc.invalidateQueries({queryKey:[`/institute/semesters${courseId?`?course_id=${courseId}`:""}`]}); qc.invalidateQueries({queryKey:["/institute/semesters"]}); }
+  const shown = rows.filter((s:any)=> wingFilter==="all" ? true : (s.wing ?? "")===wingFilter);
   return (<>
+    <div className="bg-amber-50 border border-amber-100 rounded-2xl p-3 text-xs text-amber-900">Junior wing uses <b>Annual</b> terms (e.g. 11th, 12th). UG/PG use <b>Semesters</b> (Sem 1..). Pick the programme first ? label/validation follows its term type.</div>
     <form onSubmit={create} className="bg-white border rounded-2xl p-4 shadow-xs flex gap-3 items-end flex-wrap">
-      <Sel label="Programme" value={courseId} onChange={e=>setCourseId(e.target.value)}><option value="">Select programme</option>{courses.map((c:any)=><option key={c.id} value={c.id}>{c.name} ({c.wing ?? "?"}/{c.term_type ?? "semester"})</option>)}</Sel>
+      <Sel label="Programme" value={courseId} onChange={e=>{setCourseId(e.target.value); const c=courses.find((x:any)=>x.id===e.target.value); if(c?.term_type==="annual") setNum("1");}}><option value="">Select programme</option>{courses.map((c:any)=><option key={c.id} value={c.id}>{c.name} ({c.wing ?? "?"}/{c.term_type ?? "semester"})</option>)}</Sel>
       <Sel label="Academic year" value={yearId} onChange={e=>setYearId(e.target.value)}><option value="">Select year</option>{years.map((y:any)=><option key={y.id} value={y.id}>{y.name}</option>)}</Sel>
       <Field label={termLabel + " name"} value={name} onChange={e=>setName(e.target.value)} placeholder={selectedCourse?.term_type==="annual"?"11th / 12th":"Sem 1"} />
       <Field label="Number" value={num} onChange={e=>setNum(e.target.value)} type="number" min={1} />
       <button className={btnCls}>Add</button>
     </form>
     <div className="bg-white border rounded-2xl p-4 shadow-xs">
-      <div className="text-xs text-gray-500 mb-2">{selectedCourse ? `Term type: ${selectedCourse.term_type} (${selectedCourse.wing ?? "wing not set"})` : "Select a programme to see its term type."}</div>
-      <table className="w-full text-xs"><thead><tr className="text-gray-400 border-b"><Th>Name</Th><Th>No.</Th><Th>Course</Th><Th className="text-right">Actions</Th></tr></thead>
-      <tbody>{rows.map((s:any)=>(<tr key={s.id} className="border-b last:border-0"><Td className="font-medium">{s.name}</Td><Td>{s.number}</Td><Td className="text-gray-500">{courses.find((c:any)=>c.id===s.course_id)?.name ?? s.course_id}</Td><Td className="text-right"><Confirm onYes={()=>del(s.id)} label="delete" /></Td></tr>))}</tbody></table>
-      {rows.length===0 && <Empty msg="No terms/semesters yet." />}
+      <div className="flex items-center justify-between mb-2">
+        <div className="text-xs text-gray-500">{selectedCourse ? <>Programme: <b>{selectedCourse.name}</b> ? wing <b>{selectedCourse.wing ?? "-"}</b> ? term type <b>{selectedCourse.term_type ?? "semester"}</b></> : "Showing all terms. Select a programme to filter/create."}</div>
+        <Sel label="Wing filter" value={wingFilter} onChange={e=>setWingFilter(e.target.value)}><option value="all">All</option><option value="junior">Junior</option><option value="ug">UG</option><option value="pg">PG</option></Sel>
+      </div>
+      <table className="w-full text-xs"><thead><tr className="text-gray-400 border-b"><Th>Name</Th><Th>No.</Th><Th>Programme</Th><Th>Wing/Term</Th><Th className="text-right">Actions</Th></tr></thead>
+      <tbody>{shown.map((s:any)=>(<tr key={s.id} className="border-b last:border-0"><Td className="font-medium">{s.name}</Td><Td>{s.number}</Td><Td className="text-gray-500">{s.course_name ?? courses.find((c:any)=>c.id===s.course_id)?.name ?? s.course_id}</Td><Td className="text-gray-500">{(s.wing ?? "-") + " / " + (s.term_type ?? "semester")}</Td><Td className="text-right"><Confirm onYes={()=>del(s.id)} label="delete" /></Td></tr>))}</tbody></table>
+      {shown.length===0 && <Empty msg="No terms/semesters yet." />}
     </div>
   </>);
 }

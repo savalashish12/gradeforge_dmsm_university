@@ -1,4 +1,3 @@
-import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useStore } from "../store";
 import { api } from "../lib/api";
@@ -9,6 +8,12 @@ import InstituteOverview from "./InstituteOverview";
 import NotificationList from "./NotificationList";
 import ProfilePage from "./ProfilePage";
 import UserManagement from "./UserManagement";
+import AlertsPage from "./AlertsPage";
+import ServicesPage from "./ServicesPage";
+import HelpdeskPage from "./HelpdeskPage";
+import { SecurityAuditPage, StructurePage, SystemHealthPage } from "./AdminPages";
+import ApprovalsPage from "./ApprovalsPage";
+import { useUrlTab } from "../lib/useUrlTab";
 
 function HealthCard({ token }: { token: string }) {
   const health = useQuery({ queryKey: ["health"], queryFn: () => api("/health"), enabled: !!token });
@@ -47,26 +52,40 @@ function HealthCard({ token }: { token: string }) {
 
 export default function AdminDashboard() {
   const { token } = useStore();
-  const [tab, setTab] = useState<string>("overview");
+  const [tab, setTab] = useUrlTab<string>("/admin", "overview");
   const t = token ?? "";
+  const pendingQ = useQuery({ queryKey: ["/users?approval_status=pending", t], queryFn: () => api("/users?approval_status=pending", t), enabled: !!t });
+  const queueQ = useQuery({ queryKey: ["/services/queue", t], queryFn: () => api("/services/queue", t), enabled: !!t });
+  const pendingCount: number = (pendingQ.data ?? []).length;
+  const queueCount: number = (queueQ.data ?? []).length;
   const isInstituteTab = (INSTITUTE_TABS as { key: string }[]).some((x) => x.key === tab);
   return (
-    <DashShell roleLabel="Admin" nav={[...hodNav(), { key: "users", label: "Users" }, { key: "profile", label: "Profile & Settings" }]} active={tab} onNav={setTab} footer="GradeForge v0.1.0 · Admin">
+    <DashShell roleLabel="Admin" nav={[...hodNav(), { key: "approvals", label: "Approvals", badge: pendingCount || undefined }, { key: "users", label: "Users" }, { key: "alerts", label: "Alerts" }, { key: "services", label: "Services", badge: queueCount || undefined }, { key: "helpdesk", label: "Helpdesk" }, { key: "structure", label: "Structure" }, { key: "security", label: "Security Audit" }, { key: "health", label: "System Health" }, { key: "profile", label: "Profile & Settings" }]} active={tab} onNav={setTab} footer="GradeForge v0.1.0 · Admin">
       {tab === "overview" && (
         <>
-          <h1 className="text-xl font-bold text-gray-900">Institute Overview</h1>
+          <div className="rounded-2xl p-5 text-white shadow-lg shadow-indigo-900/25 transition hover:shadow-xl hover:-translate-y-0.5 duration-200" style={{ background: "linear-gradient(120deg,#1E2A78 0%,#31439f 55%,#4f46e5 110%)" }}>
+            <h1 className="text-xl font-bold">Institute Overview</h1>
+            <p className="text-xs text-indigo-100/85 mt-1">University-wide health, people and performance.</p>
+          </div>
           <HealthCard token={t} />
           <InstituteOverview token={t} />
         </>
       )}
       {isInstituteTab && <InstituteContent tab={tab as InstituteTab} />}
+      {tab === "approvals" && <ApprovalsPage token={t} />}
       {tab === "users" && <UserManagement token={t} />}
+      {tab === "alerts" && <AlertsPage token={t} />}
+      {tab === "services" && <ServicesPage token={t} />}
+      {tab === "helpdesk" && <HelpdeskPage token={t} />}
       {tab === "notifications" && (
         <>
           <h1 className="text-xl font-bold text-gray-900">Notifications</h1>
           <NotificationList token={t} />
         </>
       )}
+      {tab === "structure" && <StructurePage token={t} />}
+      {tab === "security" && <SecurityAuditPage token={t} />}
+      {tab === "health" && <SystemHealthPage token={t} />}
       {tab === "profile" && <ProfilePage token={t} />}
     </DashShell>
   );

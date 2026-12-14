@@ -185,6 +185,8 @@ def test_soft_delete_blocks_login_and_auth():
         assert r.status_code == 200
 
         assert client.get("/auth/me", headers={"Authorization": f"Bearer {token}"}).status_code == 401
-        assert client.post("/auth/login", json={"email": f"del-{SUFFIX}@mail.com", "password": "password123"}).status_code == 401
+        # P0: deactivated accounts get a specific 403 on login.
+        r = client.post("/auth/login", json={"email": f"del-{SUFFIX}@mail.com", "password": "password123"})
+        assert r.status_code == 403 and "deactivated" in r.json()["detail"]
     finally:
         _cleanup(inst_id, user_id)

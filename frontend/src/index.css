@@ -1,3 +1,4 @@
+@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap");
 @import "tailwindcss";
 
 @theme {
@@ -6,17 +7,20 @@
   --color-brand-50: #eef4ff;
   --color-brand-100: #dbe7ff;
   --color-brand-200: #adc6ff;
-  --color-brand-500: #1470e8;
-  --color-brand-600: #0058bd;
-  --color-brand-700: #004494;
-  --color-brand-900: #001a41;
-  --color-accent-500: #4259ab;
+  --color-brand-500: #31439f;
+  --color-brand-600: #1e2a78;
+  --color-brand-700: #18225f;
+  --color-brand-900: #101736;
+  --color-accent-500: #f5a524;
   --color-accent-100: #dce1ff;
   --color-mint-500: #00855b;
   --color-mint-100: #d3f8e2;
   --color-ink-900: #131a33;
   --color-ink-500: #414754;
-  --color-canvas: #faf8ff;
+  --color-canvas: #f7f8fc;
+  --color-primary: #1e2a78;
+  --color-accent: #f5a524;
+  --radius-2xl: 12px;
 }
 
 html {
@@ -35,7 +39,7 @@ body {
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
   color: #131a33;
-  background: #faf8ff;
+  background: #f7f8fc;
 }
 
 h1,
@@ -46,7 +50,40 @@ h3,
 }
 
 ::selection {
-  background: #bfdbfe;
+  background: #fde68a;
+}
+
+.gf-gradient-text {
+  background: linear-gradient(120deg, #1e2a78 10%, #4f46e5 55%, #f5a524 115%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.gf-page-enter {
+  animation: gf-fade-up 0.35s ease both;
+}
+
+@keyframes gf-fade-up {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* Dashboard cards: gentle lift on hover (content sections only, not inputs/buttons). */
+.gf-main-content section.bg-white,
+.gf-main-content article.bg-white {
+  transition: box-shadow 0.2s ease, transform 0.2s ease, border-color 0.2s ease;
+}
+.gf-main-content section.bg-white:hover,
+.gf-main-content article.bg-white:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 14px 30px rgba(30, 42, 120, 0.12);
+  border-color: #c7d2fe;
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #c7d2fe transparent;
 }
 
 /* ---------- GradeForge site layout (flexbox-first) ---------- */
@@ -145,7 +182,7 @@ h3,
 .gf-card {
   background: #fff;
   border: 1px solid #e5e7eb;
-  border-radius: 1rem;
+  border-radius: 0.75rem;
   padding: 1.4rem;
   transition: transform 0.18s ease, box-shadow 0.18s ease;
 }
@@ -162,15 +199,18 @@ h3,
   gap: 0.5rem;
   padding: 0.8rem 1.6rem;
   border-radius: 0.8rem;
-  background: #2563eb;
+  background: linear-gradient(135deg, #1e2a78 0%, #31439f 70%, #4f46e5 140%);
   color: #fff;
   font-size: 0.875rem;
   font-weight: 600;
-  transition: background 0.15s ease, transform 0.15s ease;
+  box-shadow: 0 8px 20px rgba(30, 42, 120, 0.35);
+  transition: filter 0.15s ease, transform 0.15s ease, box-shadow 0.15s ease;
 }
 
 .gf-btn-primary:hover {
-  background: #1d4ed8;
+  filter: brightness(1.15);
+  transform: translateY(-1px);
+  box-shadow: 0 12px 26px rgba(30, 42, 120, 0.4);
 }
 
 .gf-btn-primary:active {
@@ -206,8 +246,9 @@ h3,
 }
 
 :focus-visible {
-  outline: 2px solid #2563eb;
+  outline: 2px solid #1e2a78;
   outline-offset: 2px;
+  box-shadow: 0 0 0 4px rgba(245, 165, 36, 0.35);
 }
 
 @media (prefers-reduced-motion: reduce) {

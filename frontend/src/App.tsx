@@ -1,180 +1,279 @@
-import { useEffect, useState } from "react";
-import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
+import { Suspense, lazy, useEffect, useState, type ReactNode } from "react";
+import { QueryClient, QueryClientProvider, useQuery, useQueryClient } from "@tanstack/react-query";
+import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { api } from "./lib/api";
+import { canAccess, homeForRole } from "./lib/guards";
+import { Skeleton } from "./components/ui";
 import AuthPage from "./pages/AuthPage.tsx";
 import ForgotPasswordPage from "./pages/ForgotPasswordPage.tsx";
 import ResetPasswordPage from "./pages/ResetPasswordPage.tsx";
 import VerifyEmailPage from "./pages/VerifyEmailPage.tsx";
+import DocVerifyPage from "./pages/DocVerifyPage.tsx";
 import LegalPage from "./pages/LegalPage.tsx";
 import HelpPage from "./pages/HelpPage.tsx";
 import NotFoundPage from "./pages/NotFoundPage.tsx";
 import MaintenancePage from "./pages/MaintenancePage.tsx";
 import OnboardingWizard from "./pages/OnboardingWizard.tsx";
+import RegisterDonePage from "./pages/RegisterDonePage";
 import Home from "./pages/Home.tsx";
-import StudentDashboard from "./pages/StudentDashboard.tsx";
-import TeacherDashboard from "./pages/TeacherDashboard.tsx";
-import HODDashboard from "./pages/HODDashboard.tsx";
-import AdminDashboard from "./pages/AdminDashboard.tsx";
+import { AcademicsPage, ContactPage, FeaturesPage, HowItWorksPage } from "./pages/PublicPages.tsx";
 import ErrorBoundary from "./components/ErrorBoundary.tsx";
 import { type LegalDoc } from "./components/StaticShell.tsx";
 import { useStore } from "./store";
 
+const StudentDashboard = lazy(() => import("./pages/StudentDashboard.tsx"));
+const TeacherDashboard = lazy(() => import("./pages/TeacherDashboard.tsx"));
+const HODDashboard = lazy(() => import("./pages/HODDashboard.tsx"));
+const AdminDashboard = lazy(() => import("./pages/AdminDashboard.tsx"));
+const TpOfficerDashboard = lazy(() => import("./pages/TpOfficerDashboard.tsx"));
+
 const client = new QueryClient();
 
-// Flip to true during deploys to show the maintenance page to logged-out users.
-const MAINTENANCE_MODE = false;
+function LoadingScreen() {
+  return (
+    <div className="min-h-screen flex items-center justify-center px-4" style={{ background: "#f7f8fc" }}>
+      <div className="w-full max-w-md">
+        <Skeleton lines={4} />
+      </div>
+    </div>
+  );
+}
 
-type Page = "home" | "auth" | "forgot" | "reset" | "verify" | "legal" | "help" | "notfound";
-
-function Shell() {
+function useMe() {
   const token = useStore((s) => s.token);
-  const [page, setPage] = useState<Page>("home");
-  const [mode, setMode] = useState<"login" | "register">("login");
-  const [resetToken, setResetToken] = useState("");
-  const [verifyToken, setVerifyToken] = useState("");
-  const [legalDoc, setLegalDoc] = useState<LegalDoc>("terms");
-  const [onboardedDone, setOnboardedDone] = useState(false);
-
-  // Role decides the landing (Phase 14 dashboards).
-  const me = useQuery({
+  const q = useQuery({
     queryKey: ["me", token],
     queryFn: () => api("/auth/me", token ?? ""),
     enabled: !!token,
   });
+  return { token, ...q };
+}
 
-  // Logged out (or fresh visit) -> landing page.
+function RequireRole({ allowed, base, children }: { allowed: string[]; base: string; children: ReactNode }) {
+  const { token, data: me, isLoading, isError } = useMe();
+  const navigate = useNavigate();
+  const qc = useQueryClient();
+  const [onboardedDone, setOnboardedDone] = useState(false);
+
   useEffect(() => {
-    if (!token) {
-      setPage("home");
-      setOnboardedDone(false);
-    }
-  }, [token]);
+    if (!token) navigate("/login", { replace: true });
+  }, [token, navigate]);
 
-  // Email-link flow: /?verify=TOKEN lands on the verify page even when logged out.
-  useEffect(() => {
-    const v = new URLSearchParams(window.location.search).get("verify");
-    if (v) {
-      setVerifyToken(v);
-      setPage("verify");
-      window.history.replaceState({}, "", window.location.pathname);
-    }
-  }, []);
-
-  const goHome = () => setPage("home");
-  const goAuth = (m: "login" | "register") => {
-    setMode(m);
-    setPage("auth");
-  };
-  const goLegal = (d: LegalDoc) => {
-    setLegalDoc(d);
-    setPage("legal");
-  };
-  const goHelp = () => setPage("help");
-
-  if (MAINTENANCE_MODE && !token) {
+  if (!token || isLoading) return <LoadingScreen />;
+  if (isError || !me) return <LoadingScreen />;
+  if (!canAccess(me.role, allowed)) return <Navigate to={homeForRole(me.role)} replace />;
+  if (!me.onboarded_at && !onboardedDone) {
     return (
-      <MaintenancePage onHome={goHome} onSignIn={() => goAuth("login")} onHelp={goHelp} onLegal={goLegal} />
-    );
-  }
-
-  let content: React.ReactNode;
-  if (token) {
-    if (!me.data) {
-      content = <div className="min-h-screen flex items-center justify-center text-sm text-gray-500">Loading…</div>;
-    } else if (!me.data.onboarded_at && !onboardedDone) {
-      // Phase 15E: first login goes through the onboarding wizard.
-      content = (
-        <OnboardingWizard
-          token={token}
-          name={me.data.name ?? me.data.email}
-          role={me.data.role}
-          onDone={() => setOnboardedDone(true)}
-        />
-      );
-    } else {
-      // Role-based dashboards (Phase 14): one home per role.
-      const role = me.data.role;
-      if (role === "admin") content = <AdminDashboard />;
-      else if (role === "hod") content = <HODDashboard />;
-      else if (role === "student") content = <StudentDashboard />;
-      else content = <TeacherDashboard />;
-    }
-  } else if (page === "forgot") {
-    content = (
-      <ForgotPasswordPage
-        onBack={() => goAuth("login")}
-        onNext={(devToken) => {
-          setResetToken(devToken ?? "");
-          setPage("reset");
-        }}
-      />
-    );
-  } else if (page === "reset") {
-    content = (
-      <ResetPasswordPage
-        token={resetToken}
-        onBack={() => goAuth("login")}
+      <OnboardingWizard
+        token={token}
+        name={me.name ?? me.email}
+        role={me.role}
         onDone={() => {
-          setResetToken("");
-          goAuth("login");
+          setOnboardedDone(true);
+          qc.invalidateQueries({ queryKey: ["me"] });
+          navigate(base, { replace: true });
         }}
       />
     );
-  } else if (page === "verify") {
-    content = (
-      <VerifyEmailPage
-        token={verifyToken}
-        authToken={token ?? undefined}
-        onBack={() => goAuth("login")}
-        onDone={() => goAuth("login")}
-      />
-    );
-  } else if (page === "legal") {
-    content = (
-      <LegalPage
-        doc={legalDoc}
-        onDoc={setLegalDoc}
-        onHome={goHome}
-        onSignIn={() => goAuth("login")}
-        onHelp={goHelp}
-      />
-    );
-  } else if (page === "help") {
-    content = (
-      <HelpPage onHome={goHome} onSignIn={() => goAuth("login")} onHelp={goHelp} onLegal={goLegal} />
-    );
-  } else if (page === "auth") {
-    content = (
-      <AuthPage
-        mode={mode}
-        onMode={setMode}
-        onHome={goHome}
-        onForgot={() => setPage("forgot")}
-      />
-    );
-  } else if (page === "notfound") {
-    content = (
-      <NotFoundPage onHome={goHome} onSignIn={() => goAuth("login")} onHelp={goHelp} onLegal={goLegal} />
-    );
-  } else {
-    content = (
-      <Home
-        onSignIn={() => goAuth("login")}
-        onRegister={() => goAuth("register")}
-        onHome={goHome}
-        onLegal={goLegal}
-        onHelp={goHelp}
-      />
-    );
   }
+  return <>{children}</>;
+}
 
-  return <ErrorBoundary onHome={goHome}>{content}</ErrorBoundary>;
+function RootRoute() {
+  const { token, data: me, isLoading } = useMe();
+  const navProps = usePublicNav();
+  if (token) {
+    if (isLoading || !me) return <LoadingScreen />;
+    return <Navigate to={homeForRole(me.role)} replace />;
+  }
+  return <Home {...navProps} />;
+}
+
+function usePublicNav() {
+  const navigate = useNavigate();
+  return {
+    onHome: () => navigate("/"),
+    onSignIn: () => navigate("/login"),
+    onRegister: () => navigate("/register"),
+    onHelp: () => navigate("/help"),
+    onLegal: (d: LegalDoc) => navigate(`/legal/${d}`),
+  };
+}
+
+function AuthRoute({ mode }: { mode: "login" | "register" }) {
+  const navigate = useNavigate();
+  const token = useStore((s) => s.token);
+  const { data: me } = useMe();
+  useEffect(() => {
+    if (token && me) navigate(homeForRole(me.role), { replace: true });
+  }, [token, me, navigate]);
+  return (
+    <AuthPage
+      mode={mode}
+      onMode={(m) => navigate(m === "login" ? "/login" : "/register")}
+      onHome={() => navigate("/")}
+      onForgot={() => navigate("/forgot-password")}
+    />
+  );
+}
+
+function Shell() {
+  const navigate = useNavigate();
+  const location = useLocation();
+  const [params] = useSearchParams();
+  const pub = usePublicNav();
+  const logout = useStore((s) => s.logout);
+  const token = useStore((s) => s.token);
+
+  useEffect(() => {
+    const onUnauthorized = () => logout();
+    window.addEventListener("gf:unauthorized", onUnauthorized);
+    return () => window.removeEventListener("gf:unauthorized", onUnauthorized);
+  }, [logout]);
+
+  // Legacy deep links: /?verify=TOKEN and /?doc=CODE
+  useEffect(() => {
+    const verify = params.get("verify");
+    const doc = params.get("doc");
+    if (verify && location.pathname === "/") navigate(`/verify-email?token=${encodeURIComponent(verify)}`, { replace: true });
+    if (doc && location.pathname === "/") navigate(`/verify/${encodeURIComponent(doc)}`, { replace: true });
+  }, [params, location.pathname, navigate]);
+
+  const fallback = (
+    <Suspense fallback={<LoadingScreen />}>
+      <Routes>
+        <Route path="/" element={<RootRoute />} />
+        <Route path="/academics" element={<AcademicsPage {...pub} onNavigate={(p) => navigate(p === "how" ? "/how-it-works" : `/${p}`)} />} />
+        <Route path="/features" element={<FeaturesPage {...pub} onNavigate={(p) => navigate(p === "how" ? "/how-it-works" : `/${p}`)} />} />
+        <Route path="/how-it-works" element={<HowItWorksPage {...pub} onNavigate={(p) => navigate(p === "how" ? "/how-it-works" : `/${p}`)} />} />
+        <Route path="/contact" element={<ContactPage {...pub} onNavigate={(p) => navigate(p === "how" ? "/how-it-works" : `/${p}`)} />} />
+        <Route path="/login" element={<AuthRoute mode="login" />} />
+        <Route path="/register" element={<AuthRoute mode="register" />} />
+        <Route
+          path="/register/done"
+          element={
+            <RegisterDoneRoute
+              onLogin={() => navigate("/login")}
+              onHome={() => navigate("/")}
+            />
+          }
+        />
+        <Route
+          path="/forgot-password"
+          element={
+            <ForgotPasswordPage
+              onBack={() => navigate("/login")}
+              onNext={(devToken) => navigate(`/reset-password${devToken ? `?token=${encodeURIComponent(devToken)}` : ""}`)}
+            />
+          }
+        />
+        <Route
+          path="/reset-password"
+          element={
+            <ResetPasswordPage
+              token={params.get("token") ?? ""}
+              onBack={() => navigate("/login")}
+              onDone={() => navigate("/login")}
+            />
+          }
+        />
+        <Route
+          path="/verify-email"
+          element={
+            <VerifyEmailPage
+              token={params.get("token") ?? params.get("verify") ?? ""}
+              authToken={token ?? undefined}
+              onBack={() => navigate("/login")}
+              onDone={() => navigate("/login")}
+            />
+          }
+        />
+        <Route path="/verify/:code" element={<DocVerifyRoute onHome={() => navigate("/")} />} />
+        <Route path="/legal" element={<Navigate to="/legal/terms" replace />} />
+        <Route path="/legal/:doc" element={<LegalRoute {...pub} />} />
+        <Route path="/help" element={<HelpPage {...pub} />} />
+        <Route path="/maintenance" element={<MaintenancePage {...pub} />} />
+        <Route
+          path="/student/*"
+          element={
+            <RequireRole allowed={["student"]} base="/student">
+              <StudentDashboard />
+            </RequireRole>
+          }
+        />
+        <Route
+          path="/teacher/*"
+          element={
+            <RequireRole allowed={["instructor"]} base="/teacher">
+              <TeacherDashboard />
+            </RequireRole>
+          }
+        />
+        <Route
+          path="/hod/*"
+          element={
+            <RequireRole allowed={["hod"]} base="/hod">
+              <HODDashboard />
+            </RequireRole>
+          }
+        />
+        <Route
+          path="/admin/*"
+          element={
+            <RequireRole allowed={["admin"]} base="/admin">
+              <AdminDashboard />
+            </RequireRole>
+          }
+        />
+        <Route
+          path="/tp-officer/*"
+          element={
+            <RequireRole allowed={["tp_officer"]} base="/tp-officer">
+              <TpOfficerDashboard />
+            </RequireRole>
+          }
+        />
+        <Route path="*" element={<NotFoundPage {...pub} />} />
+      </Routes>
+    </Suspense>
+  );
+
+  return <ErrorBoundary onHome={() => navigate("/")}>{fallback}</ErrorBoundary>;
+}
+
+function LegalRoute({ onHome, onSignIn, onHelp }: ReturnType<typeof usePublicNav>) {
+  const { doc } = useParams();
+  const navigate = useNavigate();
+  const valid: LegalDoc[] = ["terms", "privacy", "cookies"];
+  const current = (valid.includes(doc as LegalDoc) ? doc : "terms") as LegalDoc;
+  return (
+    <LegalPage
+      doc={current}
+      onDoc={(d) => navigate(`/legal/${d}`)}
+      onHome={onHome}
+      onSignIn={onSignIn}
+      onHelp={onHelp}
+    />
+  );
+}
+
+function DocVerifyRoute({ onHome }: { onHome: () => void }) {
+  const { code } = useParams();
+  return <DocVerifyPage code={code ?? ""} onHome={onHome} />;
+}
+
+function RegisterDoneRoute({ onLogin, onHome }: { onLogin: () => void; onHome: () => void }) {
+  const [params] = useSearchParams();
+  const pending = params.get("pending") === "1" || params.get("pending") === "true";
+  return <RegisterDonePage pending={pending} name={params.get("name") ?? ""} onLogin={onLogin} onHome={onHome} />;
 }
 
 export default function App() {
   return (
     <QueryClientProvider client={client}>
-      <Shell />
+      <BrowserRouter>
+        <Shell />
+      </BrowserRouter>
     </QueryClientProvider>
   );
 }

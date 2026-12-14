@@ -1,5 +1,5 @@
 """Public auth routes + dev-only institution bootstrap (protect/remove later)."""
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel, EmailStr
 from sqlalchemy.orm import Session
 import base64
@@ -12,8 +12,11 @@ from datetime import datetime, timedelta, timezone
 
 from app.core.auth import create_token, get_current_user, hash_password, require_roles, verify_password
 from app.core.database import get_db
+from app.core.ratelimit import rate_limited
+from app.services.audit import write_audit
 from app.models.models import (
     Course,
+    Department,
     Division,
     EmailVerificationToken,
     Institution,
@@ -34,6 +37,15 @@ VERIFY_TOKEN_TTL_HOURS = 24
 
 def _hash_token(token: str) -> str:
     return hashlib.sha256(token.encode()).hexdigest()
+
+
+def _validate_password(password: str) -> None:
+    """P9 policy: 8+ chars with letters and digits."""
+    if len(password) < 8 or not any(c.isalpha() for c in password) or not any(c.isdigit() for c in password):
+        raise HTTPException(
+            status.HTTP_400_BAD_REQUEST,
+            "Password must be at least 8 characters and include letters and numbers",
+        )
 
 
 # --------------------------------------------------------------------------
@@ -60,8 +72,8 @@ def _verify_totp(secret_b32: str, code: str, window: int = 1) -> bool:
     return False
 
 
-def _me_payload(user: User) -> dict:
-    return {
+def _me_payload(user: User, db: Session | None = None) -> dict:
+    payload = {
         "id": user.id,
         "email": user.email,
         "name": user.name,
@@ -71,7 +83,33 @@ def _me_payload(user: User) -> dict:
         "onboarded_at": user.onboarded_at.isoformat() if user.onboarded_at else None,
         "avatar_url": user.avatar_url,
         "totp_enabled": user.totp_enabled,
+        "is_active": user.is_active,
+        "approval_status": getattr(user, "approval_status", "approved"),
+        "roll_number": user.roll_number,
+        "department_name": None,
+        "programme_name": None,
+        "division_name": None,
     }
+    if db is not None:
+        if user.department_id:
+            dept = db.get(Department, user.department_id)
+            if dept:
+                payload["department_name"] = dept.name
+        if user.role == "student":
+            enr = (
+                db.query(StudentEnrollment)
+                .filter_by(user_id=user.id, institution_id=user.institution_id)
+                .first()
+            )
+            if enr and enr.division_id:
+                div = db.get(Division, enr.division_id)
+                if div:
+                    payload["division_name"] = div.name
+                    sem = db.get(Semester, div.semester_id)
+                    course = db.get(Course, sem.course_id) if sem else None
+                    if course:
+                        payload["programme_name"] = course.name
+    return payload
 
 
 def _prefs_payload(prefs: NotificationPref | None) -> dict:
@@ -102,7 +140,7 @@ class RegisterIn(BaseModel):
 class LoginIn(BaseModel):
     email: str
     password: str
-    role: str | None = None  # optional UI-selected role; enforced when provided
+    role: str | None = None  # accepted for backward compatibility but ignored (single login form)
     totp_code: str | None = None  # Phase 15F: required when user has 2FA enabled
 
 
@@ -151,6 +189,7 @@ def list_users(
     role: str | None = None,
     q: str | None = None,
     include_inactive: bool = False,
+    approval_status: str | None = None,
     user: User = Depends(admin_only),
     db: Session = Depends(get_db),
 ):
@@ -158,6 +197,8 @@ def list_users(
     query = db.query(User).filter(User.institution_id == user.institution_id)
     if role:
         query = query.filter(User.role == role)
+    if approval_status:
+        query = query.filter(User.approval_status == approval_status)
     if q:
         like = f"%{q.strip()}%"
         query = query.filter((User.name.ilike(like)) | (User.email.ilike(like)))
@@ -171,7 +212,36 @@ def list_users(
             "email": u.email,
             "role": u.role,
             "is_active": u.is_active,
+            "approval_status": getattr(u, "approval_status", "approved"),
+            "guardian_email": getattr(u, "guardian_email", None),
             "email_verified": u.email_verified_at is not None,
+            "created_at": u.created_at.isoformat() if u.created_at else None,
+        }
+        for u in rows
+    ]
+
+
+@router.get("/users/pending", summary="List accounts awaiting approval")
+def list_pending_users(
+    user: User = Depends(require_roles("admin", "hod")),
+    db: Session = Depends(get_db),
+):
+    """Pending registrations: admin sees all; a HOD sees only own-department instructors."""
+    q = db.query(User).filter(
+        User.institution_id == user.institution_id,
+        User.approval_status == "pending",
+    )
+    if user.role == "hod":
+        q = q.filter(User.role == "instructor", User.department_id == user.department_id)
+    rows = q.order_by(User.created_at.asc()).all()
+    return [
+        {
+            "id": u.id,
+            "name": u.name,
+            "email": u.email,
+            "role": u.role,
+            "approval_status": getattr(u, "approval_status", "approved"),
+            "department_id": u.department_id,
             "created_at": u.created_at.isoformat() if u.created_at else None,
         }
         for u in rows
@@ -196,16 +266,77 @@ def set_user_status(
     if target.id == user.id:
         raise HTTPException(400, "You cannot change your own status")
     target.is_active = body.is_active
+    write_audit(db, user, "user_activate" if body.is_active else "user_deactivate", "user", target.id, {"email": target.email})
     db.commit()
-    return {"ok": True, "id": target.id, "is_active": target.is_active}
+    return {"ok": True, "id": target.id, "is_active": target.is_active, "approval_status": getattr(target, "approval_status", "approved")}
 
 
-@router.post("/auth/register", status_code=201)
-def register(body: RegisterIn, db: Session = Depends(get_db)):
+class UserApprovalIn(BaseModel):
+    approval_status: str  # approved | rejected
+
+
+@router.patch("/users/{user_id}/approval", summary="Approve or reject a pending registration")
+def set_user_approval(
+    user_id: str,
+    body: UserApprovalIn,
+    user: User = Depends(require_roles("admin", "hod")),
+    db: Session = Depends(get_db),
+):
+    """Approve/reject a pending registration. Admin anywhere; HOD own-department instructors only."""
+    if body.approval_status not in ("approved", "rejected"):
+        raise HTTPException(400, "approval_status must be approved or rejected")
+    target = db.get(User, user_id)
+    if not target or target.institution_id != user.institution_id:
+        raise HTTPException(404, "User not found")
+    if target.id == user.id:
+        raise HTTPException(400, "You cannot change your own approval status")
+    if user.role == "hod" and (
+        target.role != "instructor" or target.department_id != user.department_id
+    ):
+        raise HTTPException(403, "HODs can only review instructors in their own department")
+    target.approval_status = body.approval_status
+    write_audit(db, user, "user_approve" if body.approval_status == "approved" else "user_reject", "user", target.id, {"email": target.email})
+    db.commit()
+    return {"ok": True, "id": target.id, "is_active": target.is_active, "approval_status": target.approval_status}
+
+
+class UserRoleIn(BaseModel):
+    role: str  # student | instructor | hod | admin | tp_officer
+
+
+@router.patch("/users/{user_id}/role", summary="Change a user's role (admin, audited)")
+def set_user_role(
+    user_id: str,
+    body: UserRoleIn,
+    user: User = Depends(admin_only),
+    db: Session = Depends(get_db),
+):
+    """Change role (audited). Admins cannot change their own role."""
+    if body.role not in ("student", "instructor", "hod", "admin", "tp_officer"):
+        raise HTTPException(400, "role must be student, instructor, hod, admin or tp_officer")
+    target = db.get(User, user_id)
+    if not target or target.institution_id != user.institution_id:
+        raise HTTPException(404, "User not found")
+    if target.id == user.id:
+        raise HTTPException(400, "You cannot change your own role")
+    previous = target.role
+    target.role = body.role
+    write_audit(db, user, "user_role_change", "user", target.id,
+                {"email": target.email, "from": previous, "to": body.role})
+    db.commit()
+    return {"ok": True, "id": target.id, "role": target.role}
+
+
+@router.post("/auth/register", status_code=201, summary="Register a new account")
+def register(body: RegisterIn, request: Request, db: Session = Depends(get_db)):
+    rate_limited(request, "register", 60)
+    _validate_password(body.password)
     if db.query(User).filter_by(email=body.email).first():
         raise HTTPException(400, "Email already registered")
     # Single-institution mode (DMSM University). Use the sole seeded institution.
     inst = db.get(Institution, body.institution_id) if body.institution_id else None
+    if not inst:
+        inst = db.query(Institution).filter_by(name="DMSM University").first()
     if not inst:
         inst = db.query(Institution).order_by(Institution.created_at.asc()).first()
     if not inst:
@@ -227,7 +358,8 @@ def register(body: RegisterIn, db: Session = Depends(get_db)):
         role=body.role,
         roll_number=body.roll_number,
         department_id=dept_id,
-        is_active=not pending,
+        is_active=True,
+        approval_status="pending" if pending else "approved",
     )
     db.add(user)
     db.commit()
@@ -237,50 +369,48 @@ def register(body: RegisterIn, db: Session = Depends(get_db)):
         "email": user.email,
         "role": user.role,
         "pending_approval": pending,
+        "approval_status": user.approval_status,
         "message": "Account pending admin approval." if pending else "Account created. Verify your email, then sign in.",
     }
 
 
-@router.post("/auth/login")
-def login(body: LoginIn, db: Session = Depends(get_db)):
+@router.post("/auth/login", summary="Sign in")
+def login(body: LoginIn, request: Request, db: Session = Depends(get_db)):
+    rate_limited(request, "login", 20, identity=(body.email or "").strip().lower())
     user = db.query(User).filter_by(email=body.email).first()
     if not user or not verify_password(body.password, user.password_hash):
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Bad email or password")
-    # If the UI specifies a role, enforce it so a student/admin can't log into the wrong portal.
-    if body.role:
-        requested = body.role.strip().lower()
-        role_aliases = {
-            "student": {"student"},
-            "faculty": {"instructor"},
-            "teacher": {"instructor"},
-            "instructor": {"instructor"},
-            "admin": {"admin"},
-            "hod": {"hod"},
-        }
-        allowed = role_aliases.get(requested)
-        if allowed is None:
-            raise HTTPException(status.HTTP_400_BAD_REQUEST, "Unknown role")
-        if user.role not in allowed:
-            raise HTTPException(status.HTTP_403_FORBIDDEN, f"This account is not a {requested} account")
-    # Pending approval / deactivated accounts cannot log in.
+    # Optional role param is accepted for backward compatibility but ignored.
+    _ = body.role
+    # Approval/deactivation checks with specific messages.
+    approval_status = getattr(user, "approval_status", "approved")
+    if approval_status == "pending":
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Your account is awaiting admin approval")
+    if approval_status == "rejected":
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Your registration was rejected")
     if not user.is_active:
-        raise HTTPException(status.HTTP_403_FORBIDDEN, "Account awaiting admin approval or deactivated")
-    # 2FA challenge: no code yet means "ask for it", wrong code is 401.
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Your account has been deactivated")
     if user.totp_enabled:
         if not body.totp_code:
             return {"requires_2fa": True}
         if not user.totp_secret or not _verify_totp(user.totp_secret, body.totp_code):
             raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Bad email or password")
-    return {"access_token": create_token(user.id, user.institution_id, user.role), "token_type": "bearer"}
+    return {
+        "access_token": create_token(user.id, user.institution_id, user.role),
+        "token_type": "bearer",
+        "role": user.role,
+        "user": {"id": user.id, "name": user.name, "email": user.email, "role": user.role},
+    }
 
 
-@router.get("/auth/me")
-def me(user: User = Depends(get_current_user)):
-    return _me_payload(user)
+@router.get("/auth/me", summary="Current user profile (rich)")
+def me(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    return _me_payload(user, db)
 
 
-@router.post("/auth/forgot-password")
-def forgot_password(body: ForgotPasswordIn, db: Session = Depends(get_db)):
+@router.post("/auth/forgot-password", summary="Request a password reset")
+def forgot_password(body: ForgotPasswordIn, request: Request, db: Session = Depends(get_db)):
+    rate_limited(request, "forgot", 10, identity=(body.email or "").strip().lower())
     """Generate a password reset token and (in real deployment) email it.
     Always returns 200 to avoid user enumeration."""
     user = db.query(User).filter_by(email=body.email).first()
@@ -328,8 +458,7 @@ def reset_password(body: ResetPasswordIn, db: Session = Depends(get_db)):
     if not reset_token:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Invalid or expired reset token")
 
-    if len(body.new_password) < 6:
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Password must be at least 6 characters")
+    _validate_password(body.new_password)
 
     user = db.get(User, reset_token.user_id)
     if not user:
@@ -474,7 +603,7 @@ def update_me(
                 raise HTTPException(400, "Avatar must be an image data-URL under ~2MB")
             user.avatar_url = a
     db.commit()
-    return _me_payload(user)
+    return _me_payload(user, db)
 
 
 class ChangePasswordIn(BaseModel):
@@ -490,8 +619,7 @@ def change_password(
 ):
     if not verify_password(body.current_password, user.password_hash):
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Current password is incorrect")
-    if len(body.new_password) < 6:
-        raise HTTPException(400, "Password must be at least 6 characters")
+    _validate_password(body.new_password)
     user.password_hash = hash_password(body.new_password)
     db.commit()
     return {"ok": True}

@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { api } from "../lib/api";
+import { downloadProgressReport } from "../lib/reportDownload";
 
 type CompRow = {
   component_id: string;
@@ -13,15 +14,22 @@ type CompRow = {
 type SubjectView = {
   subject_id: string;
   subject_name: string;
+  wing?: string | null;
   components: CompRow[];
   pct: number;
   grade: string;
 };
 
 function gradeCls(g: string) {
-  if (g === "F") return "bg-red-100 text-red-700 border-red-200";
-  if (g === "O" || g === "A+") return "bg-green-100 text-green-700 border-green-200";
+  if (g === "F" || g === "Fail") return "bg-red-100 text-red-700 border-red-200";
+  if (["O", "A+", "Distinction", "First Class"].includes(g)) return "bg-green-100 text-green-700 border-green-200";
   return "bg-blue-100 text-blue-700 border-blue-200";
+}
+function wingLabel(w?: string | null) {
+  if (w === "junior") return "Junior (HSC)";
+  if (w === "ug") return "UG";
+  if (w === "pg") return "PG";
+  return null;
 }
 
 export default function MarksView({ token }: { token: string }) {
@@ -31,9 +39,25 @@ export default function MarksView({ token }: { token: string }) {
     enabled: !!token,
   });
 
+  const me = useQuery({
+    queryKey: ["me", token],
+    queryFn: () => api("/auth/me", token ?? ""),
+    enabled: !!token,
+  });
+
+  const transcript = useQuery({
+    queryKey: ["/marks/mine/transcript", token],
+    queryFn: () => api("/marks/mine/transcript", token ?? ""),
+    enabled: !!token,
+  });
+  const tData: any = transcript.data;
+  const backlogs: any[] = tData?.backlogs ?? [];
+
   const subjects: SubjectView[] = mine.data?.subjects ?? [];
   const overall: number = mine.data?.overall_pct ?? 0;
-  const overallGrade: string = mine.data?.overall_grade ?? "—";
+    const overallGrade: string = mine.data?.overall_grade ?? "-";
+  const overallWing: string | null = mine.data?.wing ?? null;
+  const scheme = wingLabel(overallWing);
 
   return (
     <div className="space-y-6">
@@ -45,13 +69,61 @@ export default function MarksView({ token }: { token: string }) {
           </p>
         </div>
         <div className="text-right">
-          <div className="text-[11px] text-gray-400">Overall</div>
+          <div className="text-[11px] text-gray-400">Overall{scheme ? ` ? ${scheme}` : ""}</div>
           <div className="text-2xl font-bold text-gray-900">{overall}%</div>
           <span className={`text-[11px] font-bold px-2 py-0.5 rounded-full border ${gradeCls(overallGrade)}`}>
             {overallGrade}
           </span>
+          <div className="mt-2">
+            <button
+              disabled={!me.data?.id}
+              onClick={async () => {
+                try { await downloadProgressReport(token ?? "", me.data.id); }
+                catch (e) { window.alert(e instanceof Error ? e.message : "Download failed"); }
+              }}
+              className="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-semibold disabled:opacity-40"
+            >
+              Download progress report (PDF)
+            </button>
+          </div>
         </div>
       </section>
+
+      {tData && (tData.terms?.length > 0 || backlogs.length > 0) && (
+        <section className="bg-white border rounded-2xl p-5 shadow-xs space-y-3">
+          <div className="flex items-center gap-2 flex-wrap">
+            <h3 className="font-semibold text-gray-900">Transcript</h3>
+            {tData.cgpa !== null && tData.cgpa !== undefined && (
+              <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-green-100 text-green-800 border border-green-200">CGPA {tData.cgpa}</span>
+            )}
+            {backlogs.length > 0 && (
+              <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-red-100 text-red-700 border border-red-200">
+                {backlogs.length} backlog{backlogs.length === 1 ? "" : "s"}: {backlogs.map((b: any) => b.subject_name ?? b.name).join(", ")}
+              </span>
+            )}
+            {tData.wing && <span className="text-[11px] text-gray-400">{wingLabel(tData.wing)} scheme</span>}
+          </div>
+          {(tData.terms ?? []).map((term: any) => (
+            <div key={term.semester_id} className="border rounded-xl p-3">
+              <div className="flex items-center justify-between text-xs mb-2">
+                <span className="font-semibold text-gray-800">{term.term_label}</span>
+                <span className="text-gray-500">
+                  {term.sgpa !== null && term.sgpa !== undefined ? `SGPA ${term.sgpa}` : `Overall ${term.overall_pct}%`}
+                  {" · "}{term.result}
+                </span>
+              </div>
+              <ul className="space-y-1 text-xs text-gray-600">
+                {(term.subjects ?? []).map((s: any) => (
+                  <li key={s.subject_id} className="flex justify-between">
+                    <span>{s.name ?? s.subject_name}</span>
+                    <span>{s.pct}% ({s.grade}){s.points !== null && s.points !== undefined ? ` · ${s.points} pts` : ""} · {s.credits} cr</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </section>
+      )}
 
       {subjects.length === 0 ? (
         <p className="text-gray-500 text-xs">No marks published yet — check back after your teacher enters them.</p>
@@ -59,7 +131,10 @@ export default function MarksView({ token }: { token: string }) {
         subjects.map((s) => (
           <section key={s.subject_id} className="bg-white border rounded-2xl p-5 shadow-xs">
             <div className="flex items-center justify-between mb-3">
-              <h3 className="font-semibold text-gray-900">{s.subject_name}</h3>
+              <div>
+                <h3 className="font-semibold text-gray-900">{s.subject_name}</h3>
+                {wingLabel(s.wing) && <p className="text-[11px] text-gray-400">{wingLabel(s.wing)} scheme</p>}
+              </div>
               <div className="flex items-center gap-2 text-xs">
                 <span className="font-bold text-gray-900">{s.pct}%</span>
                 <span className={`font-bold px-2 py-0.5 rounded-full border ${gradeCls(s.grade)}`}>{s.grade}</span>

@@ -36,14 +36,32 @@ def _setup_review_fixture():
         i_email = f"instructor-{SUFFIX}@test.com"
         client.post("/auth/register", json={
             "institution_id": iid, "name": "Test Student", "email": s_email,
-            "password": "pass123", "role": "student"
+            "password": "pass1234", "role": "student"
         })
         client.post("/auth/register", json={
             "institution_id": iid, "name": "Test Instructor", "email": i_email,
-            "password": "pass123", "role": "instructor"
+            "password": "pass1234", "role": "instructor"
         })
-        s_tok = client.post("/auth/login", json={"email": s_email, "password": "pass123"}).json()["access_token"]
-        i_tok = client.post("/auth/login", json={"email": i_email, "password": "pass123"}).json()["access_token"]
+        if True:  # test helper: approve pending staff
+            _db = SessionLocal()
+            try:
+                _u = _db.query(User).filter_by(email=s_email).first()
+                if _u:
+                    _u.approval_status = "approved"
+                    _db.commit()
+            finally:
+                _db.close()
+        s_tok = client.post("/auth/login", json={"email": s_email, "password": "pass1234"}).json()["access_token"]
+        if True:  # test helper: approve pending staff
+            _db = SessionLocal()
+            try:
+                _u = _db.query(User).filter_by(email=i_email).first()
+                if _u:
+                    _u.approval_status = "approved"
+                    _db.commit()
+            finally:
+                _db.close()
+        i_tok = client.post("/auth/login", json={"email": i_email, "password": "pass1234"}).json()["access_token"]
 
         student_row = db.query(User).filter_by(email=s_email).first()
 

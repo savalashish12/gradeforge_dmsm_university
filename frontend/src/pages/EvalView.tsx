@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../lib/api";
 import { useStore } from "../store";
@@ -26,19 +26,19 @@ export default function EvalView({ evaluationId, onBack }: EvalViewProps) {
   });
 
   const evaluation = evalQuery.data;
-  const criteria = evaluation?.rubric?.criteria ?? [];
-  const feedback = evaluation?.final_feedback ?? [];
+  const criteria = useMemo(() => evaluation?.rubric?.criteria ?? [], [evaluation]);
+  const feedback = useMemo(() => evaluation?.final_feedback ?? [], [evaluation]);
   const reviews = evaluation?.reviews ?? [];
   const runs = evaluation?.runs ?? [];
   const isFlagged = evaluation?.consistency_flag;
   const allReviewed = evaluation?.all_reviewed ?? false;
 
-  async function handleReviewAction(
+  const handleReviewAction = useCallback(async (
     criteriaId: string,
     action: "ACCEPT" | "EDIT" | "REJECT",
     editedScore?: number,
     notes?: string
-  ) {
+  ) => {
     setMessage("");
     try {
       await api(`/evaluations/${evaluationId}/review`, token ?? "", {
@@ -59,7 +59,7 @@ export default function EvalView({ evaluationId, onBack }: EvalViewProps) {
     } catch (err) {
       setMessage(`Review update failed: ${err instanceof Error ? err.message : err}`);
     }
-  }
+  }, [evaluationId, token, queryClient, selectedIndex, criteria.length]);
 
   async function handlePublish() {
     if (!allReviewed) return;
@@ -100,7 +100,7 @@ export default function EvalView({ evaluationId, onBack }: EvalViewProps) {
     }
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [selectedIndex, criteria, feedback]);
+  }, [selectedIndex, criteria, feedback, handleReviewAction]);
 
   if (evalQuery.isLoading) {
     return (

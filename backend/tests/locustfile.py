@@ -29,13 +29,13 @@ class StudentUser(HttpUser):
             "institution_id": self.institution_id,
             "name": "Load Tester",
             "email": email,
-            "password": "secretpassword",
+            "password": "secret1234",
             "role": "student",
         })
 
         login_res = self.client.post("/auth/login", json={
             "email": email,
-            "password": "secretpassword",
+            "password": "secret1234",
         })
         if login_res.status_code == 200:
             self.token = login_res.json()["access_token"]

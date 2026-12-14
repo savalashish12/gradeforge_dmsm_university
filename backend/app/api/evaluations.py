@@ -28,6 +28,7 @@ from app.models.models import (
     Submission,
     User,
 )
+from app.services.audit import write_audit
 from app.services.notification_service import notify
 
 router = APIRouter(prefix="/evaluations", tags=["evaluations"])
@@ -321,6 +322,8 @@ def review_evaluation(
         eval_row.final_score = new_score
         eval_row.status = "PUBLISHED"
         sub.status = "PUBLISHED"
+        write_audit(db, user, "evaluation_publish", "evaluation", eval_row.id,
+                    {"assignment_id": assignment.id, "score": new_score})
 
     db.commit()
 
@@ -371,6 +374,8 @@ def publish_evaluation(
     eval_row.final_score = new_score
     eval_row.status = "PUBLISHED"
     sub.status = "PUBLISHED"
+    write_audit(db, user, "evaluation_publish", "evaluation", eval_row.id,
+                {"assignment_id": assignment.id, "score": new_score})
     db.commit()
 
     _notify_published(db, assignment, sub, eval_row)

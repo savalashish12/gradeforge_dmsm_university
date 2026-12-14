@@ -12,14 +12,20 @@ Access model:
 - admin/hod  : full control inside their institution.
 Every query is scoped to the caller's institution_id.
 """
+import csv
+import hashlib
+import hmac
+import io
+import time
 from datetime import date, datetime, timedelta, timezone
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Response
 from pydantic import BaseModel
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.auth import get_current_user, require_roles
+from app.core.config import settings
 from app.core.database import get_db
 from app.core.scope import (
     allowed_subject_ids,
@@ -28,6 +34,7 @@ from app.core.scope import (
 from app.models.models import (
     AttendanceRecord,
     AttendanceSession,
+    Course,
     Division,
     Semester,
     StudentEnrollment,
@@ -36,6 +43,7 @@ from app.models.models import (
     User,
 )
 from app.services.attendance_key import generate_key, hash_key, verify_key
+from app.services.audit import write_audit
 
 router = APIRouter(prefix="/attendance", tags=["attendance"])
 
@@ -177,6 +185,7 @@ def _session_out(db: Session, s: AttendanceSession) -> dict:
         "session_date": s.session_date.isoformat(),
         "validity_minutes": s.validity_minutes,
         "is_active": s.is_active,
+        "mode": s.mode,
         "started_at": s.started_at.isoformat() if s.started_at else None,
         "expires_at": s.expires_at.isoformat() if s.expires_at else None,
         **_counts(db, s.id),
@@ -194,6 +203,7 @@ class SessionIn(BaseModel):
     session_type: str = "ENTRY"
     session_date: date | None = None
     validity_minutes: int = 2
+    mode: str = "both"  # P2: key | qr | both
 
 
 @router.post("/sessions", status_code=201)
@@ -204,6 +214,8 @@ def create_session(
 ):
     if body.session_type not in SESSION_TYPES:
         raise HTTPException(400, "session_type must be ENTRY or EXIT")
+    if body.mode not in ("key", "qr", "both"):
+        raise HTTPException(400, "mode must be key, qr or both")
     sub = db.get(Subject, body.subject_id)
     if not sub:
         raise HTTPException(404, "Subject not found")
@@ -219,6 +231,7 @@ def create_session(
         session_type=body.session_type,
         session_date=body.session_date or date.today(),
         validity_minutes=max(1, body.validity_minutes),
+        mode=body.mode,
     )
     if user.role == "instructor":
         _require_teacher_of(db, s, user)
@@ -321,6 +334,8 @@ def mark_attendance(
         except HTTPException:
             db.commit()  # persist auto-deactivation on expiry
             raise
+        if s.mode == "qr":
+            raise HTTPException(400, "This session accepts QR attendance only")
         if not body.key or not verify_key(body.key, s.key_hash or ""):
             raise HTTPException(400, "Invalid key")
         if user.role == "student":
@@ -355,6 +370,246 @@ def mark_attendance(
 
 
 # ---------------------------------------------------------------------------
+# P2: QR attendance (alongside key flow)
+# ---------------------------------------------------------------------------
+
+QR_WINDOW_SECONDS = 20
+_qr_hits: dict[str, list[float]] = {}
+
+
+def _qr_window() -> int:
+    return int(time.time()) // QR_WINDOW_SECONDS
+
+
+def _qr_signature(session_id: str, window: int) -> str:
+    msg = f"{session_id}:{window}".encode()
+    return hmac.new(settings.qr_secret().encode(), msg, hashlib.sha256).hexdigest()
+
+
+def _qr_token(session_id: str, window: int | None = None) -> str:
+    w = _qr_window() if window is None else window
+    return f"{session_id}.{w}.{_qr_signature(session_id, w)}"
+
+
+def _verify_qr_token(token: str) -> str:
+    parts = (token or "").split(".")
+    if len(parts) != 3:
+        raise HTTPException(400, "Invalid QR token")
+    session_id, window_s, sig = parts
+    try:
+        window = int(window_s)
+    except ValueError:
+        raise HTTPException(400, "Invalid QR token")
+    now = _qr_window()
+    if window not in (now, now - 1):
+        raise HTTPException(400, "QR expired")
+    if not hmac.compare_digest(_qr_signature(session_id, window), sig):
+        raise HTTPException(400, "Invalid QR token")
+    return session_id
+
+
+def _qr_rate_limit(user_id: str) -> None:
+    now = time.time()
+    hits = [t for t in _qr_hits.get(user_id, []) if now - t < 60]
+    if len(hits) >= 10:
+        raise HTTPException(429, "Too many QR attempts, try again shortly")
+    hits.append(now)
+    _qr_hits[user_id] = hits
+
+
+def _markable_or_commit(db: Session, s: AttendanceSession) -> None:
+    try:
+        _check_markable(s)
+    except HTTPException:
+        db.commit()
+        raise
+
+
+@router.get("/sessions/{session_id}/qr")
+def session_qr(
+    session_id: str,
+    user: User = Depends(require_roles("instructor", "admin", "hod")),
+    db: Session = Depends(get_db),
+):
+    s = _get_session(db, session_id, user)
+    _require_teacher_of(db, s, user)
+    require_subject_in_scope(db, s.subject_id, user)
+    _markable_or_commit(db, s)
+    if s.mode == "key":
+        raise HTTPException(400, "QR is not enabled for this session")
+    window = _qr_window()
+    return {
+        "session_id": s.id,
+        "token": _qr_token(s.id, window),
+        "expires_in": QR_WINDOW_SECONDS - (int(time.time()) % QR_WINDOW_SECONDS),
+        "window": window,
+        "mode": s.mode,
+    }
+
+
+class MarkQrIn(BaseModel):
+    token: str
+    device_hash: str | None = None
+
+
+@router.post("/mark-qr", status_code=201)
+def mark_qr(
+    body: MarkQrIn,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    _qr_rate_limit(user.id)
+    session_id = _verify_qr_token(body.token)
+    s = _get_session(db, session_id, user)
+    if s.mode == "key":
+        raise HTTPException(400, "QR is not enabled for this session")
+    _markable_or_commit(db, s)
+    if user.role == "student":
+        _require_eligible_student(db, s, user.id, user.institution_id)
+    elif user.role == "instructor":
+        _require_teacher_of(db, s, user)
+    else:
+        require_subject_in_scope(db, s.subject_id, user)
+    existing = db.query(AttendanceRecord).filter_by(session_id=s.id, user_id=user.id).first()
+    if existing:
+        raise HTTPException(409, "Attendance already marked for this session")
+    rec = AttendanceRecord(
+        institution_id=user.institution_id, session_id=s.id, user_id=user.id,
+        status="PRESENT", method="qr", device_hash=body.device_hash,
+    )
+    db.add(rec)
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(409, "Attendance already marked for this session")
+    db.refresh(rec)
+    return {
+        "id": rec.id, "session_id": rec.session_id, "user_id": rec.user_id,
+        "status": rec.status, "method": rec.method, "device_hash": rec.device_hash,
+        "marked_at": rec.marked_at.isoformat() if rec.marked_at else None,
+    }
+
+
+class ManualIn(BaseModel):
+    user_id: str
+    reason: str
+
+
+@router.post("/sessions/{session_id}/manual", status_code=201)
+def mark_manual(
+    session_id: str,
+    body: ManualIn,
+    user: User = Depends(require_roles("instructor", "admin", "hod")),
+    db: Session = Depends(get_db),
+):
+    if not (body.reason or "").strip():
+        raise HTTPException(400, "A reason is required for manual attendance")
+    s = _get_session(db, session_id, user)
+    _require_teacher_of(db, s, user)
+    require_subject_in_scope(db, s.subject_id, user)
+    target = db.get(User, body.user_id)
+    if not target or target.institution_id != user.institution_id:
+        raise HTTPException(404, "Student not found")
+    if target.role != "student":
+        raise HTTPException(400, "Only student attendance can be recorded this way")
+    _require_eligible_student(db, s, target.id, user.institution_id)
+    existing = db.query(AttendanceRecord).filter_by(session_id=s.id, user_id=target.id).first()
+    if existing:
+        raise HTTPException(409, "Attendance already marked for this session")
+    rec = AttendanceRecord(
+        institution_id=user.institution_id, session_id=s.id, user_id=target.id,
+        status="PRESENT", method="manual", reason=body.reason.strip(),
+    )
+    db.add(rec)
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(409, "Attendance already marked for this session")
+    db.refresh(rec)
+    write_audit(db, user, "attendance_manual", "attendance_record", rec.id, {"session_id": s.id, "student_id": target.id})
+    db.commit()
+    return {
+        "id": rec.id, "session_id": rec.session_id, "user_id": rec.user_id,
+        "status": rec.status, "method": rec.method, "reason": rec.reason,
+        "marked_at": rec.marked_at.isoformat() if rec.marked_at else None,
+    }
+
+
+@router.get("/sessions/{session_id}/suspicious")
+def session_suspicious(
+    session_id: str,
+    user: User = Depends(require_roles("instructor", "admin", "hod")),
+    db: Session = Depends(get_db),
+):
+    s = _get_session(db, session_id, user)
+    _require_teacher_of(db, s, user)
+    require_subject_in_scope(db, s.subject_id, user)
+    rows = (
+        db.query(AttendanceRecord)
+        .filter(AttendanceRecord.session_id == s.id, AttendanceRecord.device_hash.isnot(None))
+        .all()
+    )
+    groups: dict[str, list[str]] = {}
+    for r in rows:
+        groups.setdefault(r.device_hash, []).append(r.user_id)
+    flagged = [
+        {"device_hash": dh, "count": len(uids), "user_ids": sorted(uids)}
+        for dh, uids in groups.items() if len(uids) >= 3
+    ]
+    flagged.sort(key=lambda x: x["count"], reverse=True)
+    return {"session_id": s.id, "suspicious": flagged}
+
+
+@router.get("/subject/{subject_id}/export.csv")
+def subject_attendance_export(
+    subject_id: str,
+    user: User = Depends(require_roles("instructor", "admin", "hod")),
+    db: Session = Depends(get_db),
+):
+    sub = db.get(Subject, subject_id)
+    sem = db.get(Semester, sub.semester_id) if sub else None
+    course = db.get(Course, sem.course_id) if sem else None
+    if not sub or not course or course.institution_id != user.institution_id:
+        raise HTTPException(404, "Subject not found")
+    if user.role == "instructor":
+        assigned = db.query(TeacherSubject).filter_by(user_id=user.id, subject_id=sub.id).first()
+        if not assigned:
+            raise HTTPException(403, "You are not assigned to this subject")
+    else:
+        require_subject_in_scope(db, sub.id, user)
+    sessions = {
+        s.id: s for s in db.query(AttendanceSession).filter_by(
+            subject_id=sub.id, institution_id=user.institution_id
+        ).all()
+    }
+    records = (
+        db.query(AttendanceRecord, User)
+        .join(User, User.id == AttendanceRecord.user_id)
+        .filter(AttendanceRecord.session_id.in_(sessions.keys()))
+        .order_by(AttendanceRecord.marked_at)
+        .all()
+        if sessions else []
+    )
+    buf = io.StringIO()
+    w = csv.writer(buf)
+    w.writerow(["date", "roll_no", "name", "entry", "exit"])
+    for rec, stu in records:
+        sess = sessions[rec.session_id]
+        at = rec.marked_at.isoformat() if rec.marked_at else ""
+        w.writerow([
+            sess.session_date.isoformat(), stu.roll_number or "", stu.name,
+            at if sess.session_type == "ENTRY" else "",
+            at if sess.session_type == "EXIT" else "",
+        ])
+    return Response(
+        content=buf.getvalue(), media_type="text/csv",
+        headers={"Content-Disposition": f"attachment; filename=attendance-{sub.id}.csv"},
+    )
+
+
+# ---------------------------------------------------------------------------
 # reads
 # ---------------------------------------------------------------------------
 
@@ -373,6 +628,8 @@ def _record_out(db: Session, r: AttendanceRecord, subs: dict, divs: dict, users:
         "user_id": r.user_id,
         "user_name": users.get(r.user_id),
         "status": r.status,
+        "method": getattr(r, "method", "key"),
+        "device_hash": r.device_hash,
         "marked_at": r.marked_at.isoformat() if r.marked_at else None,
     }
 

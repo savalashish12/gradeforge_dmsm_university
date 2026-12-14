@@ -15,6 +15,7 @@ from app.models.models import (
     MarkChangelog,
     MarkComponent,
     Notification,
+    ResultPublication,
     Semester,
     StudentEnrollment,
     Subject,
@@ -50,6 +51,16 @@ def _register(institution_id: str, who: str, role: str) -> str:
         },
     )
     assert r.status_code == 201, r.text
+    if role in ("instructor", "hod"):
+        # P0: staff registrations are pending; approve directly (simulates admin approval).
+        db = SessionLocal()
+        try:
+            u = db.query(User).filter_by(email=email).first()
+            if u:
+                u.approval_status = "approved"
+                db.commit()
+        finally:
+            db.close()
     return client.post("/auth/login", json={"email": email, "password": "secret123"}).json()[
         "access_token"
     ]
@@ -135,6 +146,8 @@ def _cleanup(inst_ids):
         ids = [i for i in inst_ids if i]
         if not ids:
             return
+        db.query(ResultPublication).filter(ResultPublication.institution_id.in_(ids)).delete(
+            synchronize_session=False)
         db.query(Notification).filter(Notification.institution_id.in_(ids)).delete(
             synchronize_session=False)
         mark_ids = [m.id for m in db.query(Mark).filter(Mark.institution_id.in_(ids)).all()]
@@ -301,7 +314,12 @@ def test_entry_validation_upsert_changelog():
         try:
             marks = db.query(Mark).filter_by(component_id=c["id"]).all()
             assert len(marks) == 2  # UNIQUE — never duplicates
-            logs = db.query(MarkChangelog).order_by(MarkChangelog.created_at).all()
+            logs = (
+                db.query(MarkChangelog)
+                .filter(MarkChangelog.mark_id.in_([m.id for m in marks]))
+                .order_by(MarkChangelog.created_at)
+                .all()
+            )
             actions = [lg.action for lg in logs]
             assert actions == ["CREATE", "CREATE", "UPDATE"], actions
             upd = [lg for lg in logs if lg.action == "UPDATE"][0]
@@ -342,6 +360,12 @@ def test_student_views_and_math():
                           "rows": [{"user_id": s["s1_id"], "marks_obtained": 56},
                                    {"user_id": s["s2_id"], "marks_obtained": 35}]},
                     headers=_auth(s["tphy"]))
+
+        # P1: students only see published subjects (weights 30+70=100).
+        pub = client.post("/marks/publish",
+                          json={"subject_id": s["phy_id"], "division_id": s["div_id"]},
+                          headers=_auth(s["tphy"]))
+        assert pub.status_code == 201, pub.text
 
         mine = client.get("/marks/mine", headers=_auth(s["s1"])).json()
         phy = next(v for v in mine["subjects"] if v["subject_id"] == s["phy_id"])

@@ -1,4 +1,4 @@
-export const API_BASE = "http://127.0.0.1:8000";
+export const API_BASE = import.meta.env.VITE_API_URL ?? "http://localhost:8000";
 
 export async function api(path: string, token?: string, init?: RequestInit) {
   const res = await fetch(`${API_BASE}${path}`, {
@@ -9,6 +9,13 @@ export async function api(path: string, token?: string, init?: RequestInit) {
       ...(init?.headers ?? {}),
     },
   });
+  // P8: a 401 on an authenticated call ends the session (login itself excluded).
+  if (res.status === 401 && token && !path.startsWith("/auth/login")) {
+    window.dispatchEvent(new CustomEvent("gf:unauthorized"));
+    if (window.location.pathname !== "/login") {
+      window.location.href = "/login";
+    }
+  }
   if (!res.ok) throw new Error(`${res.status} ${await res.text()}`);
   return res.json();
 }

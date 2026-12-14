@@ -40,6 +40,15 @@ def _mkuser(iid: str, who: str, role: str) -> str:
         "institution_id": iid, "name": who, "email": email,
         "password": "secret123", "role": role})
     assert r.status_code == 201, r.text
+    if role in ("instructor", "hod"):
+        _db = SessionLocal()
+        try:
+            _u = _db.query(User).filter_by(email=email).first()
+            if _u:
+                _u.approval_status = "approved"
+                _db.commit()
+        finally:
+            _db.close()
     return client.post("/auth/login",
                        json={"email": email, "password": "secret123"}).json()["access_token"]
 

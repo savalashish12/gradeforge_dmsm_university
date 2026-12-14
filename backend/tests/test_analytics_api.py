@@ -32,9 +32,13 @@ def _setup_analytics_fixture():
         i_email = f"instructor-analytics-{SUFFIX}@test.com"
         client.post("/auth/register", json={
             "institution_id": iid, "name": "Prof Analytics", "email": i_email,
-            "password": "pass123", "role": "instructor"
+            "password": "pass1234", "role": "instructor"
         })
-        i_tok = client.post("/auth/login", json={"email": i_email, "password": "pass123"}).json()["access_token"]
+        _u = db.query(User).filter_by(email=i_email).first()
+        if _u:
+            _u.approval_status = "approved"
+            db.commit()
+        i_tok = client.post("/auth/login", json={"email": i_email, "password": "pass1234"}).json()["access_token"]
         i_user = db.query(User).filter_by(email=i_email).first()
 
         rubric = Rubric(id=str(uuid.uuid4()), institution_id=iid, name="Analytics Rubric", assignment_type="report", version=1)

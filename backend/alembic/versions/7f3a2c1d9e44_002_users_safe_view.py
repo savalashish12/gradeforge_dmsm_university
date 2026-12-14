@@ -14,9 +14,9 @@ depends_on = None
 def upgrade() -> None:
     # v_users_public: everything pgAdmin should show, WITHOUT credentials.
     # password_hash never leaves this view — open it instead of users.
-    op.execute(
-        """
-        CREATE OR REPLACE VIEW v_users_public AS
+    # SQLite has no CREATE OR REPLACE VIEW — DROP+CREATE there (fresh clones).
+    view_sql = """
+        CREATE VIEW v_users_public AS
         SELECT u.id,
                u.name,
                u.email,
@@ -27,8 +27,12 @@ def upgrade() -> None:
                u.created_at
         FROM users u
         JOIN institutions i ON i.id = u.institution_id
-        """
-    )
+    """
+    if op.get_bind().dialect.name == "sqlite":
+        op.execute("DROP VIEW IF EXISTS v_users_public")
+        op.execute(view_sql)
+    else:
+        op.execute(view_sql.replace("CREATE VIEW", "CREATE OR REPLACE VIEW"))
 
 
 def downgrade() -> None:

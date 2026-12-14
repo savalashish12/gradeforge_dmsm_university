@@ -31,7 +31,7 @@ async def subscribe_submission(
     yield f"data: {json.dumps(initial)}\n\n"
 
     # If already terminal or one-shot requested, end stream
-    if once or current_status in ("DONE", "FLAGGED", "PUBLISHED"):
+    if once or current_status in ("DONE", "FLAGGED", "PUBLISHED", "FAILED", "ERROR"):
         yield f"data: {json.dumps({'submission_id': submission_id, 'status': current_status, 'terminal': True})}\n\n"
         return
 
@@ -96,9 +96,20 @@ def eval_task(submission_id: str) -> dict:
         publish_event(submission_id, final_evt)
         return result
     except Exception as exc:
+        # P9: never leave a submission stuck in PROCESSING — land on FAILED
+        # with the reason stored so staff can retry.
         logger.exception(f"Evaluation failed for {submission_id}: {exc}")
-        publish_event(submission_id, {"submission_id": submission_id, "status": "ERROR", "error": str(exc), "terminal": True})
-        return {"error": str(exc)}
+        reason = str(exc)[:500] or exc.__class__.__name__
+        try:
+            sub = db.get(Submission, submission_id)
+            if sub:
+                sub.status = "FAILED"
+                sub.failure_reason = reason
+                db.commit()
+        except Exception:
+            db.rollback()
+        publish_event(submission_id, {"submission_id": submission_id, "status": "FAILED", "error": reason, "terminal": True})
+        return {"error": reason}
     finally:
         db.close()
 

@@ -8,6 +8,8 @@ type U = {
   email: string;
   role: string;
   is_active: boolean;
+  approval_status?: string;
+  guardian_email?: string | null;
   email_verified: boolean;
   created_at: string | null;
 };
@@ -20,6 +22,7 @@ export default function UserManagement({ token }: { token: string }) {
   const [q, setQ] = useState("");
   const [appliedQ, setAppliedQ] = useState("");
   const [showInactive, setShowInactive] = useState(false);
+  const [showPending, setShowPending] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [msg, setMsg] = useState("");
 
@@ -27,6 +30,7 @@ export default function UserManagement({ token }: { token: string }) {
   if (role) params.set("role", role);
   if (appliedQ.trim()) params.set("q", appliedQ.trim());
   if (showInactive) params.set("include_inactive", "true");
+  if (showPending) params.set("approval_status", "pending");
 
   const usersQ = useQuery({
     queryKey: [`/users?${params.toString()}`, token],
@@ -34,6 +38,39 @@ export default function UserManagement({ token }: { token: string }) {
     enabled: !!token,
   });
   const users: U[] = usersQ.data ?? [];
+
+  async function setGuardian(u: U) {
+    const val = window.prompt("Guardian email for early-warning alerts (empty to clear):", u.guardian_email ?? "");
+    if (val === null) return;
+    setMsg("");
+    try {
+      await api(`/users/${u.id}/guardian-email`, token, {
+        method: "PATCH",
+        body: JSON.stringify({ guardian_email: val.trim() || null }),
+      });
+      setMsg(`Guardian email updated for ${u.name} ✓`);
+      queryClient.invalidateQueries({ predicate: (qq) => String(qq.queryKey[0]).startsWith("/users?") });
+    } catch (err) {
+      setMsg(err instanceof Error ? err.message : "Update failed");
+    }
+  }
+
+  async function review(u: U, approvalStatus: "approved" | "rejected") {
+    setBusyId(u.id);
+    setMsg("");
+    try {
+      await api(`/users/${u.id}/approval`, token, {
+        method: "PATCH",
+        body: JSON.stringify({ approval_status: approvalStatus }),
+      });
+      setMsg(`${u.name} ${approvalStatus === "approved" ? "approved ✓" : "rejected"}`);
+      queryClient.invalidateQueries({ predicate: (qq) => String(qq.queryKey[0]).startsWith("/users?") });
+    } catch (err) {
+      setMsg(err instanceof Error ? err.message : "Update failed");
+    } finally {
+      setBusyId(null);
+    }
+  }
 
   async function toggle(u: U) {
     setBusyId(u.id);
@@ -86,6 +123,10 @@ export default function UserManagement({ token }: { token: string }) {
         <button onClick={() => setAppliedQ(q)} className="px-3 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-semibold">
           Search
         </button>
+        <label className="text-xs text-gray-600 flex items-center gap-2 cursor-pointer">
+          <input type="checkbox" checked={showPending} onChange={(e) => setShowPending(e.target.checked)} className="w-4 h-4 accent-blue-600" />
+          Pending approvals
+        </label>
         <label className="text-xs text-gray-600 flex items-center gap-2 ml-auto cursor-pointer">
           <input type="checkbox" checked={showInactive} onChange={(e) => setShowInactive(e.target.checked)} className="w-4 h-4 accent-blue-600" />
           Show deactivated
@@ -127,19 +168,35 @@ export default function UserManagement({ token }: { token: string }) {
                     <span className={`font-semibold text-[11px] ${u.is_active ? "text-green-700" : "text-red-600"}`}>
                       {u.is_active ? "Active" : "Deactivated"}
                     </span>
+                    {u.approval_status && u.approval_status !== "approved" && (
+                      <span className="ml-1 font-semibold text-[11px] text-amber-700">· {u.approval_status}</span>
+                    )}
+                    {u.role === "student" && (
+                      <div className="mt-1 text-[11px] text-gray-500">
+                        Guardian: {u.guardian_email ?? "—"}{" "}
+                        <button onClick={() => setGuardian(u)} className="text-blue-600 font-semibold hover:underline">edit</button>
+                      </div>
+                    )}
                   </td>
                   <td className="p-3 text-right">
-                    <button
-                      onClick={() => toggle(u)}
-                      disabled={busyId === u.id}
-                      className={`px-3 py-1.5 rounded-lg text-xs font-semibold border disabled:opacity-50 ${
-                        u.is_active
-                          ? "bg-red-50 hover:bg-red-100 text-red-700 border-red-200"
-                          : "bg-green-50 hover:bg-green-100 text-green-700 border-green-200"
-                      }`}
-                    >
-                      {busyId === u.id ? "…" : u.is_active ? "Deactivate" : "Reactivate"}
-                    </button>
+                    {u.approval_status === "pending" ? (
+                      <span className="flex gap-1 justify-end">
+                        <button onClick={() => review(u, "approved")} disabled={busyId === u.id} className="px-2 py-1.5 rounded-lg text-xs font-semibold bg-green-50 hover:bg-green-100 text-green-700 border border-green-200 disabled:opacity-50">Approve</button>
+                        <button onClick={() => review(u, "rejected")} disabled={busyId === u.id} className="px-2 py-1.5 rounded-lg text-xs font-semibold bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 disabled:opacity-50">Reject</button>
+                      </span>
+                    ) : (
+                      <button
+                        onClick={() => toggle(u)}
+                        disabled={busyId === u.id}
+                        className={`px-3 py-1.5 rounded-lg text-xs font-semibold border disabled:opacity-50 ${
+                          u.is_active
+                            ? "bg-red-50 hover:bg-red-100 text-red-700 border-red-200"
+                            : "bg-green-50 hover:bg-green-100 text-green-700 border-green-200"
+                        }`}
+                      >
+                        {busyId === u.id ? "…" : u.is_active ? "Deactivate" : "Reactivate"}
+                      </button>
+                    )}
                   </td>
                 </tr>
               ))}

@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../lib/api";
+import { ConfirmModal } from "../components/ui";
 
 const inputCls = "border rounded-lg px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-blue-500";
 const selectCls = `${inputCls} bg-white`;
@@ -9,7 +10,7 @@ const btnCls = "px-3 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg te
 const CTYPES = ["MST", "ESE", "PRACTICAL", "ASSIGNMENT", "QUIZ", "OTHER"];
 
 type Comp = { id: string; subject_id: string; name: string; max_marks: number; weight_pct: number; component_type: string };
-type StudentRow = { user_id: string; student_name: string; pct: number; grade: string; marks: Record<string, number | null> };
+type StudentRow = { user_id: string; student_name: string; pct: number; grade: string; wing?: string | null; marks: Record<string, number | null> };
 
 export default function Gradebook({ token }: { token: string }) {
   const qc = useQueryClient();
@@ -27,6 +28,7 @@ export default function Gradebook({ token }: { token: string }) {
   // entry grid state: user_id -> text input
   const [cells, setCells] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
+  const [confirmOpen, setConfirmOpen] = useState(false);
 
   const mine = useQuery({
     queryKey: ["/institute/teacher-subjects", token],
@@ -62,6 +64,12 @@ export default function Gradebook({ token }: { token: string }) {
     enabled: !!token && !!subjectId,
   });
   const summaryStudents: StudentRow[] = summaryQ.data?.students ?? [];
+  const weightTotal = comps.reduce((s, c) => s + (c.weight_pct || 0), 0);
+  const publishedDivs: string[] = summaryQ.data?.published_divisions ?? [];
+  const isPublished = !!divisionId && publishedDivs.includes(divisionId);
+  const schemeLabel = summaryQ.data?.wing === "junior"
+    ? "Junior class"
+    : summaryQ.data?.wing ? `${String(summaryQ.data.wing).toUpperCase()} grade points` : null;
   const existingByUser: Record<string, number | null> = {};
   if (comp) {
     for (const s of summaryStudents) existingByUser[s.user_id] = s.marks[comp.id] ?? null;
@@ -111,6 +119,26 @@ export default function Gradebook({ token }: { token: string }) {
   });
   const changelog: any[] = changelogQ.data?.entries ?? [];
 
+  async function publishResults() {
+    if (!subjectId || !divisionId) return;
+    setConfirmOpen(true);
+  }
+
+  async function doPublish() {
+    setConfirmOpen(false);
+    setMsg("");
+    try {
+      await api("/marks/publish", token, {
+        method: "POST",
+        body: JSON.stringify({ subject_id: subjectId, division_id: divisionId }),
+      });
+      setMsg("Results published ✓");
+      qc.invalidateQueries({ queryKey: [`/marks/subject/${subjectId}/summary`] });
+    } catch (err) {
+      setMsg(err instanceof Error ? err.message : "Publish failed");
+    }
+  }
+
   async function save() {
     if (!comp || !divisionId) return;
     const rows = roster
@@ -125,12 +153,21 @@ export default function Gradebook({ token }: { token: string }) {
       setMsg("Nothing to save — fill at least one cell.");
       return;
     }
+    let reason: string | undefined;
+    if (isPublished) {
+      const r = window.prompt("This subject is published. Reason for editing marks:");
+      if (!r?.trim()) {
+        setMsg("A reason is required to edit published marks.");
+        return;
+      }
+      reason = r.trim();
+    }
     setSaving(true);
     setMsg("");
     try {
       const res = await api("/marks/entry", token, {
         method: "POST",
-        body: JSON.stringify({ component_id: comp.id, rows }),
+        body: JSON.stringify({ component_id: comp.id, rows, ...(reason ? { reason } : {}) }),
       });
       setCells({});
       setMsg(`Saved — ${res.created} created, ${res.updated} updated.`);
@@ -145,6 +182,14 @@ export default function Gradebook({ token }: { token: string }) {
 
   return (
     <div className="space-y-5">
+      <ConfirmModal
+        open={confirmOpen}
+        title="Publish results?"
+        message="Students in this division will be able to see these marks. Editing published marks afterwards requires a reason."
+        confirmLabel="Publish results"
+        onConfirm={doPublish}
+        onCancel={() => setConfirmOpen(false)}
+      />
       {/* Subject + division pickers */}
       <div className="bg-white border rounded-2xl p-4 shadow-xs flex gap-3 items-end flex-wrap">
         <label className="text-[11px] text-gray-500 font-medium flex flex-col gap-1">
@@ -167,7 +212,23 @@ export default function Gradebook({ token }: { token: string }) {
         <>
           {/* Components setup */}
           <div className="bg-white border rounded-2xl p-4 shadow-xs space-y-3">
-            <h2 className="text-sm font-semibold text-gray-800">Mark components</h2>
+            <div className="flex items-center justify-between flex-wrap gap-2">
+              <h2 className="text-sm font-semibold text-gray-800">Mark components</h2>
+              <div className="flex items-center gap-2 text-xs">
+                <span className={`font-semibold ${Math.abs(weightTotal - 100) > 0.01 ? "text-red-600" : "text-green-700"}`}>
+                  Total weight: {Math.round(weightTotal * 100) / 100}%
+                </span>
+                {schemeLabel && <span className="px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200 font-semibold">{schemeLabel}</span>}
+                {isPublished ? (
+                  <span className="px-2 py-0.5 rounded-full bg-green-100 text-green-800 border border-green-200 font-semibold">Published</span>
+                ) : (
+                  <button onClick={publishResults} disabled={!divisionId || Math.abs(weightTotal - 100) > 0.01} className="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-semibold disabled:opacity-40 disabled:cursor-not-allowed">
+                    Publish results
+                  </button>
+                )}
+              </div>
+            </div>
+            {!divisionId && <p className="text-[11px] text-gray-400">Pick a division to publish results for it.</p>}
             {comps.length > 0 && (
               <table className="w-full text-xs">
                 <thead><tr className="text-left text-gray-400 border-b"><th className="pb-1">Name</th><th className="pb-1">Type</th><th className="pb-1">Max</th><th className="pb-1">Weight %</th><th className="pb-1 text-right">Actions</th></tr></thead>

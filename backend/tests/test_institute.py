@@ -7,10 +7,13 @@ from app.core.database import SessionLocal
 from app.main import app
 from app.models.models import (
     AcademicYear,
+    AttendanceRecord,
+    AttendanceSession,
     Course,
     Department,
     Division,
     Institution,
+    ResultPublication,
     Semester,
     StudentEnrollment,
     Subject,
@@ -40,6 +43,15 @@ def _register(institution_id: str, who: str, role: str) -> str:
         },
     )
     assert r.status_code == 201, r.text
+    if role in ("instructor", "hod"):
+        _db = SessionLocal()
+        try:
+            _u = _db.query(User).filter_by(email=email).first()
+            if _u:
+                _u.approval_status = "approved"
+                _db.commit()
+        finally:
+            _db.close()
     return client.post("/auth/login", json={"email": email, "password": "secret123"}).json()[
         "access_token"
     ]
@@ -76,11 +88,16 @@ def _cleanup(inst_ids):
         ids = [i for i in inst_ids if i]
         if not ids:
             return
+        db.query(ResultPublication).filter(ResultPublication.institution_id.in_(ids)).delete(synchronize_session=False)
+        sess_ids = [s.id for s in db.query(AttendanceSession).filter(AttendanceSession.institution_id.in_(ids)).all()]
+        if sess_ids:
+            db.query(AttendanceRecord).filter(AttendanceRecord.session_id.in_(sess_ids)).delete(synchronize_session=False)
+            db.query(AttendanceSession).filter(AttendanceSession.id.in_(sess_ids)).delete(synchronize_session=False)
         db.query(StudentEnrollment).filter(StudentEnrollment.institution_id.in_(ids)).delete(synchronize_session=False)
         db.query(TeacherSubject).filter(TeacherSubject.institution_id.in_(ids)).delete(synchronize_session=False)
-        sub_ids = [s.id for s in db.query(Subject).all()]
-        sem_ids = [s.id for s in db.query(Semester).all()]
-        div_ids = [d.id for d in db.query(Division).all()]
+        sem_ids = [s.id for s in db.query(Semester).join(Course).filter(Course.institution_id.in_(ids)).all()]
+        sub_ids = [s.id for s in db.query(Subject).filter(Subject.semester_id.in_(sem_ids)).all()] if sem_ids else []
+        div_ids = [d.id for d in db.query(Division).filter(Division.semester_id.in_(sem_ids)).all()] if sem_ids else []
         db.query(StudentEnrollment).filter(StudentEnrollment.semester_id.in_(sem_ids)).delete(
             synchronize_session=False
         )

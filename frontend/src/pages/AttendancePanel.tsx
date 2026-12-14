@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../lib/api";
 
@@ -23,11 +23,74 @@ type OwnRow = {
   marked_at: string | null;
 };
 
+function friendlyErr(err: unknown): string {
+  const raw = err instanceof Error ? err.message : "Marking failed";
+  const i = raw.indexOf("{");
+  if (i >= 0) {
+    try {
+      const d = JSON.parse(raw.slice(i))?.detail;
+      if (d) return String(d);
+    } catch { /* fall through */ }
+  }
+  return raw.replace(/^\d+\s*/, "");
+}
+
 function MarkBox({ token, sessionId }: { token: string; sessionId: string }) {
   const qc = useQueryClient();
   const [key, setKey] = useState("");
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
+  const [scanning, setScanning] = useState(false);
+  const scannerRef = useRef<any>(null);
+  const readerId = `qr-reader-${sessionId.replace(/[^a-zA-Z0-9]/g, "")}`;
+
+  function done() {
+    qc.invalidateQueries({ queryKey: ["/attendance/today"] });
+    qc.invalidateQueries({ queryKey: ["/attendance/my-own"] });
+    qc.invalidateQueries({ queryKey: ["/attendance/summary"] });
+  }
+
+  async function stopScan() {
+    try { await scannerRef.current?.stop(); } catch { /* already stopped */ }
+    scannerRef.current = null;
+    setScanning(false);
+  }
+
+  async function startScan() {
+    setMsg("");
+    setScanning(true);
+    try {
+      const { Html5Qrcode } = await import("html5-qrcode");
+      const scanner = new Html5Qrcode(readerId);
+      scannerRef.current = scanner;
+      await scanner.start(
+        { facingMode: "environment" },
+        { fps: 10, qrbox: 220 },
+        async (decoded: string) => {
+          await stopScan();
+          try {
+            let deviceHash = localStorage.getItem("gf_device_hash");
+            if (!deviceHash) {
+              deviceHash = crypto.randomUUID();
+              localStorage.setItem("gf_device_hash", deviceHash);
+            }
+            await api("/attendance/mark-qr", token, {
+              method: "POST",
+              body: JSON.stringify({ token: decoded.trim(), device_hash: deviceHash }),
+            });
+            done();
+          } catch (err) {
+            setMsg(friendlyErr(err));
+          }
+        },
+        () => { /* per-frame decode errors are expected */ },
+      );
+    } catch {
+      setMsg("Camera permission denied or unavailable — use the key below.");
+      setScanning(false);
+      scannerRef.current = null;
+    }
+  }
 
   async function mark() {
     if (!key.trim()) {
@@ -68,7 +131,14 @@ function MarkBox({ token, sessionId }: { token: string; sessionId: string }) {
         >
           {busy ? "…" : "Mark present"}
         </button>
+        {scanning ? (
+          <button onClick={stopScan} className="px-3 py-1.5 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-lg text-xs font-semibold border">Stop scan</button>
+        ) : (
+          <button onClick={startScan} className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-semibold">Scan QR</button>
+        )}
       </div>
+      {scanning && <div id={readerId} className="mt-2 rounded-xl overflow-hidden" />}
+      <p className="text-[11px] text-gray-400 mt-1">Scan the QR on screen, or type the 6-char key above.</p>
       {msg && <p className="text-[11px] text-red-600 mt-1">{msg}</p>}
     </div>
   );

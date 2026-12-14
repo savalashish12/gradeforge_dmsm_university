@@ -67,6 +67,7 @@ def upsert_user(db, inst_id, *, email, name, role, dept_id=None, roll=None, acti
             department_id=dept_id,
             roll_number=roll,
             is_active=active,
+            approval_status="approved",
         )
         db.add(u)
         db.flush()
@@ -77,6 +78,7 @@ def upsert_user(db, inst_id, *, email, name, role, dept_id=None, roll=None, acti
     u.department_id = dept_id
     u.roll_number = roll
     u.is_active = active
+    u.approval_status = "approved"
     # keep existing password if already set; ensure known demo password
     u.password_hash = hash_password(DEMO_PASSWORD)
     return u, False
@@ -141,6 +143,12 @@ def main():
         # Users
         admin, _ = upsert_user(db, inst.id, email="admin@dmsm.edu", name="DMSM Admin", role="admin", active=True)
         hod, _ = upsert_user(db, inst.id, email="hod.cs@dmsm.edu", name="HOD Computer Science", role="hod", dept_id=depts["UG - Computer Science"].id, active=True)
+        _hod_jc, _ = upsert_user(db, inst.id, email="hod.jc@dmsm.edu", name="HOD Junior College", role="hod", dept_id=depts["Junior College (11-12)"].id, active=True)
+        com_dept = next((d for d in depts.values() if "commerce" in d.name.lower() or "bcom" in (d.code or "").lower()), None)
+        if com_dept is not None:
+            upsert_user(db, inst.id, email="hod.com@dmsm.edu", name="HOD Commerce", role="hod", dept_id=com_dept.id, active=True)
+        else:
+            print("SKIPPED hod.com@dmsm.edu: Commerce department not found in current data")
         t_jr, _ = upsert_user(db, inst.id, email="teacher.jr@dmsm.edu", name="Junior College Teacher", role="instructor", dept_id=depts["Junior College (11-12)"].id, active=True)
         t_ug, _ = upsert_user(db, inst.id, email="teacher.ug@dmsm.edu", name="UG CS Teacher", role="instructor", dept_id=depts["UG - Computer Science"].id, active=True)
         t_pg, _ = upsert_user(db, inst.id, email="teacher.pg@dmsm.edu", name="PG MCA Teacher", role="instructor", dept_id=depts["PG - Computer Applications"].id, active=True)
@@ -194,6 +202,7 @@ def main():
         print(f"Institution: {INST_NAME} ({inst.id})")
         print(f"Admin: admin@dmsm.edu / {DEMO_PASSWORD}")
         print(f"HOD: hod.cs@dmsm.edu / {DEMO_PASSWORD}")
+        print(f"HOD JC: hod.jc@dmsm.edu / {DEMO_PASSWORD}")
         print(f"Teachers: teacher.jr@dmsm.edu, teacher.ug@dmsm.edu, teacher.pg@dmsm.edu / {DEMO_PASSWORD}")
         print(f"Students: student.jr1-5@dmsm.edu, student.ug1-5@dmsm.edu, student.pg1-5@dmsm.edu / {DEMO_PASSWORD}")
         print("Note: teacher/hod self-registrations via UI now require admin approval; seeded staff are active.")

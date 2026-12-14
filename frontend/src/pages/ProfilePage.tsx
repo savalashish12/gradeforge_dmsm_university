@@ -96,7 +96,7 @@ export default function ProfilePage({ token }: { token: string }) {
     e.preventDefault();
     setSecErr("");
     setSecMsg("");
-    if (nw.length < 6) return setSecErr("New password needs at least 6 characters.");
+    if (nw.length < 8 || !/[A-Za-z]/.test(nw) || !/\d/.test(nw)) return setSecErr("New password must be at least 8 characters and include letters and numbers.");
     if (nw !== nw2) return setSecErr("New passwords do not match.");
     try {
       await api("/auth/change-password", token, {
@@ -238,7 +238,7 @@ export default function ProfilePage({ token }: { token: string }) {
           <form onSubmit={changePassword} className="bg-white border rounded-2xl p-5" style={{ display: "flex", flexDirection: "column", gap: "0.7rem" }}>
             <h2 className="text-sm font-bold">Change password</h2>
             <input className={inputCls} type="password" placeholder="Current password" autoComplete="current-password" value={cur} onChange={(e) => setCur(e.target.value)} />
-            <input className={inputCls} type="password" placeholder="New password (min 6 chars)" autoComplete="new-password" value={nw} onChange={(e) => setNw(e.target.value)} />
+            <input className={inputCls} type="password" placeholder="New password (8+ chars, letters + numbers)" autoComplete="new-password" value={nw} onChange={(e) => setNw(e.target.value)} />
             <input className={inputCls} type="password" placeholder="Confirm new password" autoComplete="new-password" value={nw2} onChange={(e) => setNw2(e.target.value)} />
             <button type="submit" className="gf-btn-primary">Update password</button>
           </form>

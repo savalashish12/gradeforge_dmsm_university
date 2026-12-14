@@ -70,6 +70,15 @@ def _setup(monkeypatch, run1, run2):
         assert client.post("/auth/register", json={
             "institution_id": iid, "name": who, "email": email,
             "password": "secret123", "role": role}).status_code == 201
+        if role in ("instructor", "hod"):
+            _db = SessionLocal()
+            try:
+                _u = _db.query(User).filter_by(email=email).first()
+                if _u:
+                    _u.approval_status = "approved"
+                    _db.commit()
+            finally:
+                _db.close()
         return client.post("/auth/login",
                            json={"email": email, "password": "secret123"}).json()["access_token"]
 

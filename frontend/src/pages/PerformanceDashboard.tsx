@@ -7,6 +7,7 @@ import {
   ResponsiveContainer,
 } from "recharts";
 import { api } from "../lib/api";
+import { downloadProgressReport } from "../lib/reportDownload";
 
 const clsCls = (c: string) =>
   c === "Excellent"
@@ -54,6 +55,18 @@ export default function PerformanceDashboard({ token }: { token: string }) {
           <span className={`text-xs font-bold px-2.5 py-1 rounded-full border ${clsCls(d.classification)}`}>
             {d.classification}
           </span>
+          <div className="mt-2">
+            <button
+              disabled={!d.user_id}
+              onClick={async () => {
+                try { await downloadProgressReport(token ?? "", d.user_id); }
+                catch (e) { window.alert(e instanceof Error ? e.message : "Download failed"); }
+              }}
+              className="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-semibold disabled:opacity-40"
+            >
+              Download progress report (PDF)
+            </button>
+          </div>
         </div>
       </section>
 

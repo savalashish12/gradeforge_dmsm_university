@@ -1,9 +1,8 @@
 """Pipeline runner (Phase 4): invoke the graph, persist everything, flip status.
 
-MANUAL TRIGGER ONLY — nothing in the codebase calls run_evaluation on its
-own (no upload hook, no scheduler). Staff hit POST /submissions/{id}/evaluate
-when the user explicitly orders a real Groq run; tests call this function
-with the scorer mocked.
+Called by POST /submissions/{id}/evaluate (staff retry) and by the upload
+auto-evaluation background task. Re-evaluation reuses the submission's
+existing Evaluation row (unique per submission) instead of duplicating it.
 """
 from sqlalchemy.orm import Session
 
@@ -15,6 +14,7 @@ from app.models.models import (
     Evaluation,
     EvaluationRun,
     FeedbackItem,
+    HumanReview,
     Rubric,
     RubricCriterion,
     Submission,
@@ -64,16 +64,37 @@ def run_evaluation(submission_id: str, db: Session) -> dict:
     flagged = bool(state.get("consistency_flag"))
     final = state.get("final_feedback")
 
-    evaluation = Evaluation(
-        submission_id=sub.id, rubric_id=rubric.id, rubric_version=rubric.version,
-        status="FLAGGED" if flagged else "DONE",
-        final_score=_percent(final, max_by_id) if final else None,
-        consistency_flag=flagged, final_feedback=final,
-    )
-    db.add(evaluation)
-    db.flush()
+    new_status = "FLAGGED" if flagged else "DONE"
+    new_score = _percent(final, max_by_id) if final else None
+    evaluation = db.query(Evaluation).filter_by(submission_id=sub.id).first()
+    if evaluation:
+        run_ids = [r.id for r in db.query(EvaluationRun).filter_by(evaluation_id=evaluation.id).all()]
+        if run_ids:
+            db.query(FeedbackItem).filter(FeedbackItem.evaluation_run_id.in_(run_ids)).delete(synchronize_session=False)
+        db.query(EvaluationRun).filter_by(evaluation_id=evaluation.id).delete(synchronize_session=False)
+        db.query(HumanReview).filter_by(evaluation_id=evaluation.id).delete(synchronize_session=False)
+        evaluation.rubric_id = rubric.id
+        evaluation.rubric_version = rubric.version
+        evaluation.status = new_status
+        evaluation.final_score = new_score
+        evaluation.consistency_flag = flagged
+        evaluation.final_feedback = final
+        db.flush()
+    else:
+        evaluation = Evaluation(
+            submission_id=sub.id, rubric_id=rubric.id, rubric_version=rubric.version,
+            status=new_status, final_score=new_score,
+            consistency_flag=flagged, final_feedback=final,
+        )
+        db.add(evaluation)
+        db.flush()
 
-    # persist chunks (parse output is reproducible; store once per submission)
+    # persist chunks (clear any from a previous run first)
+    old_chunk_ids = [c.id for c in db.query(DocChunk).filter_by(submission_id=sub.id).all()]
+    if old_chunk_ids:
+        db.query(ChunkEmbedding).filter(ChunkEmbedding.chunk_id.in_(old_chunk_ids)).delete(synchronize_session=False)
+        db.query(DocChunk).filter(DocChunk.id.in_(old_chunk_ids)).delete(synchronize_session=False)
+        db.flush()
     for i, (text, emb) in enumerate(zip(state["chunks"], state["chunk_embeddings"])):
         chunk = DocChunk(submission_id=sub.id, chunk_index=i, chunk_text=text,
                          token_count=len(text.split()))

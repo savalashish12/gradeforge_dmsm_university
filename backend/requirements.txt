@@ -1,0 +1,24 @@
+# GradeForge backend dependencies (Docker + CI canonical copy; root requirements.txt mirrors this).
+fastapi
+uvicorn
+sqlalchemy
+alembic
+psycopg[binary]
+pydantic-settings
+python-jose[cryptography]
+passlib[bcrypt]
+python-multipart
+sse-starlette
+pymupdf
+python-docx
+groq
+langgraph
+sentence-transformers
+pytest
+pytest-asyncio
+httpx
+ruff
+reportlab
+qrcode[pil]
+APScheduler
+openpyxl

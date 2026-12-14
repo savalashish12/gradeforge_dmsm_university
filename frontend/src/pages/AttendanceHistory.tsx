@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { api } from "../lib/api";
+import { API_BASE, api } from "../lib/api";
 
 const selectCls = "border rounded-lg px-3 py-2 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-blue-500";
 
@@ -16,7 +16,7 @@ type HistRow = {
   marked_at: string | null;
 };
 
-export default function AttendanceHistory({ token }: { token: string }) {
+export default function AttendanceHistory({ token, showExport = false }: { token: string; showExport?: boolean }) {
   const [subjectId, setSubjectId] = useState("");
   const [divisionId, setDivisionId] = useState("");
   const [from, setFrom] = useState("");
@@ -48,6 +48,22 @@ export default function AttendanceHistory({ token }: { token: string }) {
 
   const rows: HistRow[] = hist.data ?? [];
 
+  async function exportCsv() {
+    if (!subjectId) return;
+    const res = await fetch(`${API_BASE}/attendance/subject/${subjectId}/export.csv`, {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    });
+    if (!res.ok) return;
+    const url = URL.createObjectURL(await res.blob());
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `attendance-${subjectId}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  }
+
   return (
     <div className="bg-white border rounded-2xl p-4 shadow-xs space-y-3">
       <div className="flex gap-2 flex-wrap">
@@ -63,6 +79,16 @@ export default function AttendanceHistory({ token }: { token: string }) {
         <input type="date" value={to} onChange={(e) => setTo(e.target.value)} className={selectCls} />
         {(subjectId || divisionId || from || to) && (
           <button onClick={() => { setSubjectId(""); setDivisionId(""); setFrom(""); setTo(""); }} className="text-xs text-gray-400 underline">clear</button>
+        )}
+        {showExport && (
+          <button
+            onClick={exportCsv}
+            disabled={!subjectId}
+            title={subjectId ? "Download CSV for the selected subject" : "Pick a subject first"}
+            className="px-3 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-semibold disabled:opacity-40 transition"
+          >
+            Export CSV
+          </button>
         )}
       </div>
       {rows.length === 0 ? (

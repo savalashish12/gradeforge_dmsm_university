@@ -1,5 +1,5 @@
-import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { useLocation } from "react-router-dom";
 import { api } from "../lib/api";
 import { useStore } from "../store";
 import DashShell from "../components/DashShell";
@@ -9,13 +9,24 @@ import MarksView from "./MarksView";
 import PerformanceDashboard from "./PerformanceDashboard";
 import NotificationList from "./NotificationList";
 import ProfilePage from "./ProfilePage";
+import StudentPlacement from "./StudentPlacement";
+import ServicesPage from "./ServicesPage";
+import HelpdeskPage from "./HelpdeskPage";
+import { StudentResults, StudentSubjects } from "./StudentSubjects";
+import { StatCard, type StatTone } from "../components/ui";
+import { useUrlTab } from "../lib/useUrlTab";
 
 const NAV = [
   { key: "overview", label: "Overview" },
   { key: "assignments", label: "Assignments" },
+  { key: "subjects", label: "My Subjects" },
   { key: "attendance", label: "Attendance" },
   { key: "marks", label: "Marks" },
+  { key: "results", label: "My Results" },
   { key: "performance", label: "Performance" },
+  { key: "placement", label: "Placement" },
+  { key: "services", label: "Services" },
+  { key: "helpdesk", label: "Helpdesk" },
   { key: "notifications", label: "Notifications" },
   { key: "profile", label: "Profile & Settings" },
 ];
@@ -103,20 +114,24 @@ function Overview({ token }: { token: string }) {
   const assignments = useQuery({ queryKey: ["assignments", token], queryFn: () => api("/assignments", token ?? ""), enabled: !!token });
 
   const openSessions = ((today.data ?? []) as any[]).filter((s) => s.is_active && !s.my_status).length;
-  const cards = [
-    { label: "Overall marks", value: marks.data ? `${marks.data.overall_pct}% (${marks.data.overall_grade})` : "…" },
-    { label: "Open attendance", value: openSessions },
-    { label: "Unread notifications", value: notifs.data?.unread_count ?? "…" },
-    { label: "Assignments", value: (assignments.data ?? []).length },
+  const cards: { label: string; value: React.ReactNode; tone: StatTone; hint: string }[] = [
+    { label: "Overall marks", value: marks.data ? `${marks.data.overall_pct}% (${marks.data.overall_grade})` : "…", tone: "primary", hint: "Published subjects average" },
+    { label: "Open attendance", value: openSessions, tone: openSessions > 0 ? "accent" : "tint", hint: "Sessions you can still mark" },
+    { label: "Unread notifications", value: notifs.data?.unread_count ?? "…", tone: "violet", hint: "New messages in your inbox" },
+    { label: "Assignments", value: (assignments.data ?? []).length, tone: "green", hint: "Assignments on your list" },
   ];
   return (
     <div className="space-y-4">
+      <div
+        className="rounded-2xl p-5 text-white shadow-lg shadow-indigo-900/25 transition hover:shadow-xl hover:-translate-y-0.5 duration-200"
+        style={{ background: "linear-gradient(120deg,#1E2A78 0%,#31439f 55%,#4f46e5 110%)" }}
+      >
+        <div className="text-sm font-bold">Your semester at a glance</div>
+        <div className="text-xs text-indigo-100/85 mt-1">Attendance, marks and deadlines — everything that needs your attention today.</div>
+      </div>
       <div className="grid grid-cols-2 gap-3">
         {cards.map((c) => (
-          <div key={c.label} className="bg-white border rounded-2xl p-5 shadow-xs text-center">
-            <div className="text-2xl font-bold text-gray-900">{c.value}</div>
-            <div className="text-[11px] text-gray-500 mt-1">{c.label}</div>
-          </div>
+          <StatCard key={c.label} label={c.label} value={c.value} hint={c.hint} tone={c.tone} />
         ))}
       </div>
       <RecentEvals token={token} />
@@ -127,10 +142,16 @@ function Overview({ token }: { token: string }) {
 
 export default function StudentDashboard() {
   const { token } = useStore();
-  const [tab, setTab] = useState("overview");
+  const location = useLocation();
+  const subjectIdFromUrl = location.pathname.match(/^\/student\/subjects\/([^/]+)/)?.[1] ?? null;
+  const [tab, setTab] = useUrlTab<string>("/student", "overview", NAV.map((n) => n.key));
   const t = token ?? "";
+  const notifs = useQuery({ queryKey: ["/notifications", t], queryFn: () => api("/notifications", t ?? ""), enabled: !!t });
+  const nav = NAV.map((n) =>
+    n.key === "notifications" ? { ...n, badge: (notifs.data?.unread_count as number | undefined) ?? undefined } : n,
+  );
   return (
-    <DashShell roleLabel="Student" nav={NAV} active={tab} onNav={setTab} footer="GradeForge v0.1.0 · Student">
+    <DashShell roleLabel="Student" nav={nav} active={tab} onNav={setTab} footer="GradeForge v0.1.0 · Student">
       {tab === "overview" && (
         <>
           <h1 className="text-xl font-bold text-gray-900">Overview</h1>
@@ -140,7 +161,12 @@ export default function StudentDashboard() {
       {tab === "assignments" && <StudentPortal embedded />}
       {tab === "attendance" && <AttendancePanel token={t} />}
       {tab === "marks" && <MarksView token={t} />}
+      {tab === "subjects" && <StudentSubjects key={subjectIdFromUrl ?? "list"} token={t} initialSelectedId={subjectIdFromUrl ?? undefined} />}
+      {tab === "results" && <StudentResults token={t} />}
       {tab === "performance" && <PerformanceDashboard token={t} />}
+      {tab === "placement" && <StudentPlacement token={t} />}
+      {tab === "services" && <ServicesPage token={t} />}
+      {tab === "helpdesk" && <HelpdeskPage token={t} />}
       {tab === "notifications" && (
         <>
           <h1 className="text-xl font-bold text-gray-900">Notifications</h1>

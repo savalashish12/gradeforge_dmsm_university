@@ -20,3 +20,7 @@ pytest-asyncio
 httpx
 ruff
 black
+reportlab
+qrcode[pil]
+APScheduler
+openpyxl
