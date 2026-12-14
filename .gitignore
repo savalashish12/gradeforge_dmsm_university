@@ -77,3 +77,10 @@ coverage.xml
 locust_stats*
 playwright-report/
 test-results/
+
+# Published repo = app code + README only (tests & extra docs stay local)
+backend/tests/
+**/*.test.ts
+**/*.test.tsx
+/*.md
+!/README.md
