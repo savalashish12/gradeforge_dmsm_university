@@ -365,11 +365,11 @@ export default function TpOfficerDashboard() {
     <DashShell
       roleLabel="Training & Placement"
       nav={[
-        { key: "overview", label: "Overview" },
-        { key: "companies", label: "Companies" },
-        { key: "drives", label: "Drives" },
-        { key: "placements", label: "Placements & Stats" },
-        { key: "helpdesk", label: "Helpdesk" },
+        { key: "overview", label: "Dashboard", group: "Main" },
+        { key: "companies", label: "Companies", group: "Main" },
+        { key: "drives", label: "Drives", group: "Main" },
+        { key: "placements", label: "Placements & Stats", group: "Main" },
+        { key: "helpdesk", label: "Helpdesk", group: "Support" },
       ]}
       active={tab}
       onNav={setTab}

@@ -21,8 +21,8 @@ export const INSTITUTE_TABS: { key: InstituteTab; label: string }[] = [
 
 export function hodNav() {
   return [
-    { key: "overview", label: "Overview" },
-    ...INSTITUTE_TABS.map((t) => ({ key: t.key as string, label: t.label })),
-    { key: "notifications", label: "Notifications" },
+    { key: "overview", label: "Overview", group: "Main" },
+    ...INSTITUTE_TABS.map((t) => ({ key: t.key as string, label: t.label, group: "Institute Setup" })),
+    { key: "notifications", label: "Notifications", group: "Support" },
   ];
 }

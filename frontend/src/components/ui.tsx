@@ -324,25 +324,92 @@ export function ProfileBox({
   );
 }
 
-export function ProfileMenu({ onProfile, onLogout, initials, email }: { onProfile: () => void; onLogout: () => void; initials?: string; email?: string }) {
+export function ProfileMenu({
+  onProfile, onLogout, initials, email, name, roleLabel, verified, totpEnabled,
+  onSecurity, onNotifications, onHelp,
+}: {
+  onProfile: () => void; onLogout: () => void; initials?: string; email?: string;
+  name?: string; roleLabel?: string; verified?: boolean; totpEnabled?: boolean;
+  onSecurity?: () => void; onNotifications?: () => void; onHelp?: () => void;
+}) {
   const [open, setOpen] = useState(false);
+  const [confirmOut, setConfirmOut] = useState(false);
+  const displayName = name ?? email ?? initials ?? "GradeForge user";
+  const menuItemCls = "w-full text-left px-3 py-2 text-xs rounded-lg transition hover:bg-indigo-50 flex items-center gap-2";
   return (
     <div className="relative">
       <button
         aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}
-        className="w-9 h-9 rounded-full text-white font-bold text-xs shadow-md shadow-indigo-900/30 hover:scale-105 active:scale-95 transition flex items-center justify-center"
-        style={{ background: "linear-gradient(135deg,#1E2A78,#4f46e5)" }}
+        className="hover:scale-105 active:scale-95 transition rounded-full"
         aria-label="Profile menu"
       >
-        {initials ?? "GF"}
+        <Avatar name={displayName} size={36} />
       </button>
       {open && (
-        <div role="menu" className="absolute right-0 top-12 w-52 bg-white border border-gray-100 rounded-xl shadow-2xl py-1.5 z-50 text-gray-700">
-          {email && <div className="px-3 py-2 text-[11px] text-gray-400 border-b border-gray-50 truncate">{email}</div>}
-          <button role="menuitem" className="w-full text-left px-3 py-2 text-xs hover:bg-indigo-50 transition" onClick={() => { setOpen(false); onProfile(); }}>Profile & settings</button>
-          <button role="menuitem" className="w-full text-left px-3 py-2 text-xs text-rose-600 hover:bg-rose-50 transition" onClick={() => { setOpen(false); onLogout(); }}>Logout</button>
-        </div>
+        <>
+          <div className="fixed inset-0" style={{ zIndex: 60 }} onClick={() => setOpen(false)} aria-hidden="true" />
+          <div
+            role="menu"
+            aria-label="Profile"
+            className="gf-card absolute right-0 top-12 w-64 shadow-2xl p-2 z-[61]"
+            style={{ color: "var(--text)" }}
+          >
+            <div className="flex items-start gap-2.5 px-2 py-2 border-b" style={{ borderColor: "var(--border)" }}>
+              <Avatar name={displayName} size={38} />
+              <span className="min-w-0">
+                <span className="flex items-center gap-1.5 flex-wrap">
+                  <span className="text-xs font-semibold truncate max-w-36">{name ?? email}</span>
+                  {roleLabel && (
+                    <span className="text-[9px] font-bold uppercase tracking-wide px-1.5 py-0.5 rounded-full" style={{ background: "var(--accent)", color: "#1E2A78" }}>
+                      {roleLabel}
+                    </span>
+                  )}
+                </span>
+                {email && <span className="block text-[11px] truncate max-w-44" style={{ color: "var(--muted)" }}>{email}</span>}
+                <span className="flex gap-1 mt-1 flex-wrap">
+                  {verified && <span className="text-[9px] font-semibold px-1.5 py-0.5 rounded-full border" style={{ background: "color-mix(in srgb, var(--ok) 12%, transparent)", color: "var(--ok)", borderColor: "var(--border)" }}>Email verified</span>}
+                  {totpEnabled && <span className="text-[9px] font-semibold px-1.5 py-0.5 rounded-full border" style={{ background: "var(--brand-50)", color: "var(--brand)", borderColor: "var(--border)" }}>2FA on</span>}
+                </span>
+              </span>
+            </div>
+            <div className="py-1.5 space-y-0.5">
+              <button role="menuitem" className={menuItemCls} onClick={() => { setOpen(false); onProfile(); }}>
+                <Icon name="profile" size={15} /> My Profile
+              </button>
+              <button role="menuitem" className={menuItemCls} onClick={() => { setOpen(false); (onSecurity ?? onProfile)(); }}>
+                <Icon name="security" size={15} /> Security and 2FA
+              </button>
+              {onNotifications && (
+                <button role="menuitem" className={menuItemCls} onClick={() => { setOpen(false); onNotifications(); }}>
+                  <Icon name="notifications" size={15} /> Notification settings
+                </button>
+              )}
+              {onHelp && (
+                <button role="menuitem" className={menuItemCls} onClick={() => { setOpen(false); onHelp(); }}>
+                  <Icon name="helpdesk" size={15} /> Help
+                </button>
+              )}
+              <button
+                role="menuitem"
+                className={`${menuItemCls} font-semibold`}
+                style={{ color: "var(--danger)" }}
+                onClick={() => { setOpen(false); setConfirmOut(true); }}
+              >
+                <Icon name="close" size={15} /> Sign out
+              </button>
+            </div>
+          </div>
+        </>
       )}
+      <ConfirmDialog
+        open={confirmOut}
+        title="Sign out?"
+        message="You will need to sign in again to access your dashboard."
+        confirmLabel="Sign out"
+        danger
+        onCancel={() => setConfirmOut(false)}
+        onConfirm={() => { setConfirmOut(false); onLogout(); }}
+      />
     </div>
   );
 }

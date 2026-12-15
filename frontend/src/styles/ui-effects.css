@@ -147,6 +147,15 @@ h1,h2,h3,.gf-display{font-family:Poppins,Inter,sans-serif}
   transition:transform var(--t) var(--ease),color var(--t),border-color var(--t)}
 .gf-social:hover{transform:translateY(-2px);color:var(--brand);border-color:var(--brand)}
 
+/* UI-2 dashboard chrome */
+.gf-shake{animation:gf-shake .35s}
+.skip-link{position:absolute;left:-9999px;top:0;z-index:100;background:var(--brand);color:#fff;
+  padding:.55rem 1rem;border-radius:0 0 10px 0;font-size:13px;font-weight:600}
+.skip-link:focus{left:0}
+.side-link .nav-badge{margin-left:auto}
+.side-link .icon{transition:transform var(--t) var(--ease)}
+.side-link:hover .icon{transform:translateX(2px)}
+
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;
     transition-duration:.01ms!important;scroll-behavior:auto!important}

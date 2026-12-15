@@ -124,14 +124,8 @@ function Shell() {
   const location = useLocation();
   const [params] = useSearchParams();
   const pub = usePublicNav();
-  const logout = useStore((s) => s.logout);
   const token = useStore((s) => s.token);
-
-  useEffect(() => {
-    const onUnauthorized = () => logout();
-    window.addEventListener("gf:unauthorized", onUnauthorized);
-    return () => window.removeEventListener("gf:unauthorized", onUnauthorized);
-  }, [logout]);
+  // UI-2: gf:unauthorized (401) is handled by DashShell's session-expired modal.
 
   // Legacy deep links: /?verify=TOKEN and /?doc=CODE
   useEffect(() => {

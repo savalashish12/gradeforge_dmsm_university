@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useStore } from "../store";
 import { api } from "../lib/api";
 import DashShell from "../components/DashShell";
-import { INSTITUTE_TABS, hodNav, type InstituteTab } from "../lib/instituteTabs";
+import { INSTITUTE_TABS, type InstituteTab } from "../lib/instituteTabs";
 import { InstituteContent } from "./InstituteManagement";
 import InstituteOverview from "./InstituteOverview";
 import NotificationList from "./NotificationList";
@@ -58,9 +58,25 @@ export default function AdminDashboard() {
   const queueQ = useQuery({ queryKey: ["/services/queue", t], queryFn: () => api("/services/queue", t), enabled: !!t });
   const pendingCount: number = (pendingQ.data ?? []).length;
   const queueCount: number = (queueQ.data ?? []).length;
+  const ticketsQ = useQuery({ queryKey: ["/helpdesk/stats", t], queryFn: () => api("/helpdesk/stats", t), enabled: !!t });
   const isInstituteTab = (INSTITUTE_TABS as { key: string }[]).some((x) => x.key === tab);
+  const nav = [
+    { key: "overview", label: "Overview", group: "Main" },
+    { key: "users", label: "Users", group: "Main" },
+    { key: "approvals", label: "Approvals", badge: pendingCount || undefined, group: "Main" },
+    { key: "structure", label: "University Structure", group: "Main" },
+    { key: "analytics", label: "Institute Analytics", group: "Main" },
+    { key: "alerts", label: "Alerts", group: "Main" },
+    { key: "services", label: "Services", badge: queueCount || undefined, group: "Main" },
+    ...INSTITUTE_TABS.map((x) => ({ key: x.key as string, label: x.label, group: "Institute Setup" })),
+    { key: "security", label: "Security Audit", group: "Main" },
+    { key: "health", label: "System Health", group: "Main" },
+    { key: "notifications", label: "Notifications", group: "Support" },
+    { key: "helpdesk", label: "Helpdesk", badge: (ticketsQ.data?.open_total as number | undefined) || undefined, group: "Support" },
+    { key: "profile", label: "Profile & Settings", group: "Support" },
+  ];
   return (
-    <DashShell roleLabel="Admin" nav={[...hodNav(), { key: "approvals", label: "Approvals", badge: pendingCount || undefined }, { key: "users", label: "Users" }, { key: "alerts", label: "Alerts" }, { key: "services", label: "Services", badge: queueCount || undefined }, { key: "helpdesk", label: "Helpdesk" }, { key: "structure", label: "Structure" }, { key: "security", label: "Security Audit" }, { key: "health", label: "System Health" }, { key: "profile", label: "Profile & Settings" }]} active={tab} onNav={setTab} footer="GradeForge v0.1.0 · Admin">
+    <DashShell roleLabel="Admin" nav={nav} active={tab} onNav={setTab} footer="GradeForge v0.1.0 · Admin">
       {tab === "overview" && (
         <>
           <div className="rounded-2xl p-5 text-white shadow-lg shadow-indigo-900/25 transition hover:shadow-xl hover:-translate-y-0.5 duration-200" style={{ background: "linear-gradient(120deg,#1E2A78 0%,#31439f 55%,#4f46e5 110%)" }}>
@@ -81,6 +97,12 @@ export default function AdminDashboard() {
         <>
           <h1 className="text-xl font-bold text-gray-900">Notifications</h1>
           <NotificationList token={t} />
+        </>
+      )}
+      {tab === "analytics" && (
+        <>
+          <h1 className="text-xl font-bold text-gray-900">Institute Analytics</h1>
+          <InstituteOverview token={t} />
         </>
       )}
       {tab === "structure" && <StructurePage token={t} />}

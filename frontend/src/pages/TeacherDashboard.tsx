@@ -1,4 +1,6 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
+import { Icon } from "../lib/icons";
+import { SIDEBAR_ICONS } from "../lib/sidebarIcons";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useUrlTab } from "../lib/useUrlTab";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -38,20 +40,20 @@ type SubmissionRow = {
 };
 
 const TEACHER_NAV = [
-  ["overview", "Overview"],
-  ["review", "Review Queue"],
-  ["assignments", "Assignments"],
-  ["rubrics", "Rubrics"],
-  ["analytics", "Analytics"],
-  ["attendance", "Attendance"],
-  ["attendance-export", "Attendance Export"],
-  ["gradebook", "Gradebook"],
-  ["subjects", "My Subjects"],
-  ["alerts", "Alerts"],
-  ["performance", "Performance"],
-  ["notifications", "Inbox"],
-  ["helpdesk", "Helpdesk"],
-  ["profile", "Profile"],
+  { key: "overview", label: "Overview", group: "Main" },
+  { key: "subjects", label: "My Subjects", group: "Main" },
+  { key: "attendance", label: "Attendance", group: "Main" },
+  { key: "assignments", label: "Assignments", group: "Main" },
+  { key: "review", label: "Review Queue", group: "Main" },
+  { key: "gradebook", label: "Gradebook", group: "Main" },
+  { key: "performance", label: "Class Performance", group: "Main" },
+  { key: "analytics", label: "AI Analytics", group: "Main" },
+  { key: "rubrics", label: "Rubrics", group: "Main" },
+  { key: "attendance-export", label: "Attendance Export", group: "Main" },
+  { key: "alerts", label: "Alerts", group: "Support" },
+  { key: "notifications", label: "Inbox", group: "Support" },
+  { key: "helpdesk", label: "Helpdesk", group: "Support" },
+  { key: "profile", label: "Profile", group: "Support" },
 ] as const;
 
 type FlaggedRow = {
@@ -288,6 +290,12 @@ export default function TeacherDashboard() {
   // Deep link /teacher/eval/:id opens the review on first load.
   const [reviewFilter, setReviewFilter] = useState<"all" | "pending" | "done">("pending");
   const [drawer, setDrawer] = useState(false);
+  const [collapsed, setCollapsed] = useState<boolean>(() => {
+    try { return localStorage.getItem("gf-sidebar-collapsed") === "1"; } catch { return false; }
+  });
+  useEffect(() => {
+    try { localStorage.setItem("gf-sidebar-collapsed", collapsed ? "1" : "0"); } catch { /* ignore */ }
+  }, [collapsed]);
 
   const [aname, setAname] = useState("");
   const [arubric, setArubric] = useState("");
@@ -400,59 +408,77 @@ export default function TeacherDashboard() {
   }
 
   const sidebarBg = "linear-gradient(180deg,#121a52 0%,#1E2A78 42%,#2b3a9e 100%)";
-  const navButtonCls = (isActive: boolean) =>
-    `w-full text-left px-3 py-2 rounded-xl text-xs transition duration-200 flex items-center justify-between gap-2 ${
-      isActive
-        ? "text-indigo-950 font-bold shadow-lg shadow-black/25 hover:brightness-110"
-        : "text-indigo-100/85 hover:bg-white/10 hover:text-white hover:translate-x-0.5"
-    }`;
-  const navButtonStyle = (isActive: boolean) =>
-    isActive ? { background: "linear-gradient(120deg,#F5A524,#fbbf24)" } : undefined;
+  const navButtonCls = (isActive: boolean, iconOnly: boolean) =>
+    `side-link relative w-full text-left px-3 py-2 rounded-xl text-xs flex items-center gap-2.5 transition ${iconOnly ? "justify-center" : "justify-between"} ${isActive ? "is-active font-bold" : ""}`;
 
   return (
     <div className="flex h-screen text-sm" style={{ background: "#f7f8fc" }}>
       {/* Left Sidebar (desktop) */}
-      <aside className="w-64 border-r border-indigo-950/40 text-white p-4 hidden lg:flex flex-col shrink-0" style={{ background: sidebarBg }}>
-        <div className="flex-1 min-h-0 overflow-y-auto">
-          <div className="flex justify-between items-center mb-3">
+      <aside className={`${collapsed ? "w-[72px] p-3" : "w-64 p-4"} border-r border-indigo-950/40 text-white hidden lg:flex flex-col shrink-0 transition-all duration-300`} style={{ background: sidebarBg }}>
+        <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden">
+          <div className={`flex ${collapsed ? "justify-center" : "justify-between"} items-center mb-3`}>
             <div className="flex items-center gap-2">
               <div className="w-8 h-8 rounded-lg text-indigo-950 flex items-center justify-center font-bold text-xs shadow-md" style={{ background: "linear-gradient(135deg,#F5A524,#fbbf24)" }}>
                 GF
               </div>
-              <div>
-                <h2 className="font-bold text-white leading-tight">GradeForge</h2>
-                <p className="text-[10px] text-indigo-200/80 leading-tight">DMSM University</p>
-              </div>
+              {!collapsed && (
+                <div>
+                  <h2 className="font-bold text-white leading-tight">GradeForge</h2>
+                  <p className="text-[10px] text-indigo-200/80 leading-tight">DMSM University</p>
+                </div>
+              )}
             </div>
-            <button onClick={logout} className="text-xs text-indigo-200/80 hover:text-rose-200 underline transition">
-              logout
-            </button>
+            {!collapsed && (
+              <button onClick={logout} className="text-xs text-indigo-200/80 hover:text-rose-200 underline transition">
+                logout
+              </button>
+            )}
           </div>
-          <p className="text-xs text-indigo-100/85 mb-4 pb-2 border-b border-white/10 flex items-center justify-between gap-2">
-            <span className="truncate">{email} · <span className="font-semibold text-amber-300">Instructor</span></span>
-            <NotificationBell token={token ?? ""} />
-          </p>
+          {collapsed ? (
+            <div className="flex justify-center mb-4 pb-2 border-b border-white/10">
+              <NotificationBell token={token ?? ""} />
+            </div>
+          ) : (
+            <p className="text-xs text-indigo-100/85 mb-4 pb-2 border-b border-white/10 flex items-center justify-between gap-2">
+              <span className="truncate">{email} · <span className="font-semibold text-amber-300">Instructor</span></span>
+              <NotificationBell token={token ?? ""} />
+            </p>
+          )}
 
           <nav className="space-y-1 mb-4" aria-label="Teacher sections">
-            {TEACHER_NAV.map(([key, label]) => (
-              <button
-                key={key}
-                onClick={() => setTab(key)}
-                aria-current={tab === key ? "page" : undefined}
-                className={navButtonCls(tab === key)}
-                style={navButtonStyle(tab === key)}
-              >
-                <span>{label}</span>
-                {key === "review" && flaggedCount > 0 && (
-                  <span className={`min-w-5 h-5 px-1 rounded-full text-[10px] font-bold flex items-center justify-center ${tab === key ? "bg-indigo-950 text-amber-300" : "bg-amber-400 text-indigo-950 animate-pulse"}`} aria-label={`${flaggedCount} pending reviews`}>
-                    {flaggedCount > 99 ? "99+" : flaggedCount}
-                  </span>
-                )}
-              </button>
-            ))}
+            {TEACHER_NAV.map((item, idx) => {
+              const showGroup = idx === 0 || TEACHER_NAV[idx - 1].group !== item.group;
+              return (
+                <div key={item.key}>
+                  {showGroup && (collapsed
+                    ? <div className="border-t border-white/10 my-2 mx-2" aria-hidden="true" />
+                    : <div className="px-3 pt-4 pb-1 text-[10px] font-bold uppercase tracking-widest text-indigo-200/60">{item.group}</div>)}
+                  <button
+                    type="button"
+                    title={collapsed ? item.label : undefined}
+                    onClick={() => setTab(item.key)}
+                    aria-current={tab === item.key ? "page" : undefined}
+                    className={navButtonCls(tab === item.key, collapsed)}
+                  >
+                    <span className="flex items-center gap-2.5 min-w-0">
+                      <Icon name={SIDEBAR_ICONS[item.key] ?? "overview"} size={17} className="icon shrink-0" />
+                      {!collapsed && <span className="truncate">{item.label}</span>}
+                    </span>
+                    {item.key === "review" && flaggedCount > 0 && !collapsed && (
+                      <span className="min-w-5 h-5 px-1 rounded-full bg-amber-400 text-indigo-950 text-[10px] font-bold flex items-center justify-center animate-pulse" aria-label={`${flaggedCount} pending reviews`}>
+                        {flaggedCount > 99 ? "99+" : flaggedCount}
+                      </span>
+                    )}
+                    {item.key === "review" && flaggedCount > 0 && collapsed && (
+                      <span className="absolute top-1 right-1 w-2 h-2 rounded-full bg-amber-400" aria-label={`${flaggedCount} pending reviews`} />
+                    )}
+                  </button>
+                </div>
+              );
+            })}
           </nav>
 
-          {tab === "assignments" && (
+          {tab === "assignments" && !collapsed && (
             <div className="space-y-1">
               <div className="text-[11px] font-semibold text-indigo-200/70 uppercase tracking-wider mb-2">
                 Assignments ({rows.length})
@@ -484,8 +510,53 @@ export default function TeacherDashboard() {
           )}
         </div>
 
-        <div className="text-[11px] text-indigo-200/70 pt-4 mt-4 border-t border-white/10">
-          GradeForge v0.1.0 · Teacher
+        <div className="pt-3 mt-4 border-t border-white/10 space-y-1.5">
+          <button
+            type="button"
+            title={collapsed ? "Help" : undefined}
+            onClick={() => setTab("helpdesk")}
+            className={navButtonCls(tab === "helpdesk", collapsed)}
+          >
+            <span className="flex items-center gap-2.5 min-w-0">
+              <Icon name="helpdesk" size={17} className="icon shrink-0" />
+              {!collapsed && <span>Help</span>}
+            </span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setCollapsed(!collapsed)}
+            aria-expanded={!collapsed}
+            aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+            title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+            className={navButtonCls(false, collapsed)}
+          >
+            <span className="flex items-center gap-2.5 min-w-0">
+              <Icon name={collapsed ? "chevronRight" : "chevronLeft"} size={17} className="icon shrink-0" />
+              {!collapsed && <span>Collapse</span>}
+            </span>
+          </button>
+          {collapsed ? (
+            <div className="flex justify-center pt-1">
+              <button
+                type="button"
+                onClick={logout}
+                aria-label="Sign out"
+                title={`Sign out (${email ?? ""})`}
+                className="w-9 h-9 rounded-full text-indigo-950 font-bold text-xs flex items-center justify-center shadow-md"
+                style={{ background: "linear-gradient(135deg,#F5A524,#fbbf24)" }}
+              >
+                {(email ?? "GF").slice(0, 2).toUpperCase()}
+              </button>
+            </div>
+          ) : (
+            <div className="flex items-center gap-2 px-1 pt-1">
+              <span className="flex-1 min-w-0 text-xs text-indigo-100/85 truncate">{email}</span>
+              <button type="button" onClick={logout} className="text-xs text-indigo-200/80 hover:text-rose-200 underline transition shrink-0">
+                logout
+              </button>
+            </div>
+          )}
+          {!collapsed && <p className="text-[11px] text-indigo-200/70 px-1">GradeForge v0.1.0 · Teacher</p>}
         </div>
       </aside>
 
@@ -500,14 +571,28 @@ export default function TeacherDashboard() {
             </div>
             <p className="text-xs text-indigo-100/85 mb-3 pb-2 border-b border-white/10 truncate">{email}</p>
             <nav className="space-y-1" aria-label="Teacher sections">
-              {TEACHER_NAV.map(([key, label]) => (
-                <button key={key} onClick={() => { setTab(key); setDrawer(false); }} className={navButtonCls(tab === key)} style={navButtonStyle(tab === key)}>
-                  <span>{label}</span>
-                  {key === "review" && flaggedCount > 0 && (
-                    <span className="min-w-5 h-5 px-1 rounded-full bg-amber-400 text-indigo-950 text-[10px] font-bold flex items-center justify-center">{flaggedCount > 99 ? "99+" : flaggedCount}</span>
-                  )}
-                </button>
-              ))}
+              {TEACHER_NAV.map((item, idx) => {
+                const showGroup = idx === 0 || TEACHER_NAV[idx - 1].group !== item.group;
+                return (
+                  <div key={item.key}>
+                    {showGroup && <div className="px-3 pt-4 pb-1 text-[10px] font-bold uppercase tracking-widest text-indigo-200/60">{item.group}</div>}
+                    <button
+                      type="button"
+                      onClick={() => { setTab(item.key); setDrawer(false); }}
+                      aria-current={tab === item.key ? "page" : undefined}
+                      className={navButtonCls(tab === item.key, false)}
+                    >
+                      <span className="flex items-center gap-2.5 min-w-0">
+                        <Icon name={SIDEBAR_ICONS[item.key] ?? "overview"} size={17} className="icon shrink-0" />
+                        <span className="truncate">{item.label}</span>
+                      </span>
+                      {item.key === "review" && flaggedCount > 0 && (
+                        <span className="min-w-5 h-5 px-1 rounded-full bg-amber-400 text-indigo-950 text-[10px] font-bold flex items-center justify-center">{flaggedCount > 99 ? "99+" : flaggedCount}</span>
+                      )}
+                    </button>
+                  </div>
+                );
+              })}
             </nav>
             <button onClick={logout} className="mt-4 text-xs text-rose-200 underline">logout</button>
           </aside>

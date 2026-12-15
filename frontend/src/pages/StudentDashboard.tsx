@@ -17,18 +17,18 @@ import { StatCard, type StatTone } from "../components/ui";
 import { useUrlTab } from "../lib/useUrlTab";
 
 const NAV = [
-  { key: "overview", label: "Overview" },
-  { key: "assignments", label: "Assignments" },
-  { key: "subjects", label: "My Subjects" },
-  { key: "attendance", label: "Attendance" },
-  { key: "marks", label: "Marks" },
-  { key: "results", label: "My Results" },
-  { key: "performance", label: "Performance" },
-  { key: "placement", label: "Placement" },
-  { key: "services", label: "Services" },
-  { key: "helpdesk", label: "Helpdesk" },
-  { key: "notifications", label: "Notifications" },
-  { key: "profile", label: "Profile & Settings" },
+  { key: "overview", label: "Dashboard", group: "Main" },
+  { key: "subjects", label: "My Subjects", group: "Main" },
+  { key: "assignments", label: "Assignments", group: "Main" },
+  { key: "attendance", label: "Attendance", group: "Main" },
+  { key: "marks", label: "Marks", group: "Main" },
+  { key: "results", label: "My Results", group: "Main" },
+  { key: "performance", label: "Performance", group: "Main" },
+  { key: "placement", label: "Placement", group: "Grow" },
+  { key: "services", label: "Services", group: "Grow" },
+  { key: "helpdesk", label: "Helpdesk", group: "Support" },
+  { key: "notifications", label: "Notifications", group: "Support" },
+  { key: "profile", label: "Profile & Settings", group: "Support" },
 ];
 
 type Sub = {
