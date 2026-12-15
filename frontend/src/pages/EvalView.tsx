@@ -3,6 +3,8 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../lib/api";
 import { useStore } from "../store";
 import { StatusBadge } from "../components/StatusBadge";
+import { AlertBanner, ConfirmDialog, Skeleton, Spinner, Tag, Tooltip } from "../components/ui";
+import { Icon } from "../lib/icons";
 import { DiffViewer } from "../components/DiffViewer";
 import { FeedbackPanel } from "../components/FeedbackPanel";
 import { PDFViewer } from "../components/PDFViewer";
@@ -17,6 +19,7 @@ export default function EvalView({ evaluationId, onBack }: EvalViewProps) {
   const queryClient = useQueryClient();
   const [selectedIndex, setSelectedIndex] = useState(0);
   const [publishing, setPublishing] = useState(false);
+  const [confirmPublish, setConfirmPublish] = useState(false);
   const [message, setMessage] = useState("");
 
   const evalQuery = useQuery({
@@ -104,19 +107,26 @@ export default function EvalView({ evaluationId, onBack }: EvalViewProps) {
 
   if (evalQuery.isLoading) {
     return (
-      <div className="min-h-screen flex items-center justify-center text-sm text-gray-500">
-        Loading evaluation review...
+      <div className="min-h-screen flex items-center justify-center p-6" style={{ background: "var(--bg)" }}>
+        <div className="w-full max-w-3xl space-y-4" role="status" aria-label="Loading evaluation review">
+          <Skeleton variant="card" />
+          <Skeleton lines={5} />
+          <Skeleton variant="table" lines={3} />
+        </div>
       </div>
     );
   }
 
   if (evalQuery.isError || !evaluation) {
     return (
-      <div className="p-8 text-center space-y-4">
-        <p className="text-red-600 font-semibold">Failed to load evaluation.</p>
-        <button onClick={onBack} className="text-blue-600 underline text-sm">
-          ← Back to Dashboard
-        </button>
+      <div className="min-h-screen flex items-center justify-center p-6" style={{ background: "var(--bg)" }}>
+        <div className="w-full max-w-md space-y-4 text-center">
+          <AlertBanner tone="error" title="Failed to load evaluation" message="The evaluation could not be loaded. Check your connection and try again." />
+          <div className="flex justify-center gap-2 flex-wrap">
+            <button onClick={() => evalQuery.refetch()} className="gf-btn-ghost">Retry</button>
+            <button onClick={onBack} className="gf-btn-primary">Back to Dashboard</button>
+          </div>
+        </div>
       </div>
     );
   }
@@ -139,8 +149,8 @@ export default function EvalView({ evaluationId, onBack }: EvalViewProps) {
               </h1>
               <StatusBadge status={evaluation.status} />
               {isFlagged && (
-                <span className="text-xs bg-amber-100 text-amber-900 border border-amber-300 font-semibold px-2 py-0.5 rounded-full">
-                  ⚠ Consistency Flagged
+                <span className="inline-flex items-center gap-1 text-xs bg-amber-100 text-amber-900 border border-amber-300 font-semibold px-2 py-0.5 rounded-full">
+                  <Icon name="triangleAlert" size={13} /> Consistency Flagged
                 </span>
               )}
             </div>
@@ -150,28 +160,35 @@ export default function EvalView({ evaluationId, onBack }: EvalViewProps) {
           </div>
         </div>
 
-        {/* Action button & score */}
-        <div className="flex items-center gap-4">
+        {/* Progress, prev/next & score */}
+        <div className="flex items-center gap-3">
+          <span className="text-xs font-medium" style={{ color: "var(--muted)" }} aria-live="polite">
+            Criterion {Math.min(selectedIndex + 1, criteria.length)} of {criteria.length}
+          </span>
+          <button
+            type="button"
+            onClick={() => setSelectedIndex((i) => (i - 1 + criteria.length) % Math.max(1, criteria.length))}
+            className="gf-btn-ghost"
+            style={{ padding: ".35rem .6rem" }}
+            aria-label="Previous criterion"
+          >
+            ← Prev
+          </button>
+          <button
+            type="button"
+            onClick={() => setSelectedIndex((i) => (i + 1) % Math.max(1, criteria.length))}
+            className="gf-btn-ghost"
+            style={{ padding: ".35rem .6rem" }}
+            aria-label="Next criterion"
+          >
+            Next →
+          </button>
           <div className="text-right">
             <div className="text-xs text-gray-400">Current Score</div>
-            <div className="text-xl font-bold text-blue-600">
+            <div className="text-xl font-bold" style={{ color: "var(--brand)" }}>
               {evaluation.final_score !== null ? `${evaluation.final_score}%` : "Pending"}
             </div>
           </div>
-
-          <button
-            onClick={handlePublish}
-            disabled={!allReviewed || publishing || evaluation.status === "PUBLISHED"}
-            className="px-5 py-2.5 bg-green-600 hover:bg-green-700 disabled:opacity-50 text-white rounded-xl font-semibold text-xs shadow-sm transition"
-          >
-            {evaluation.status === "PUBLISHED"
-              ? "✓ Published"
-              : publishing
-              ? "Publishing..."
-              : allReviewed
-              ? "Publish to Student"
-              : `Publish (${criteria.length - reviews.length} unreviewed)`}
-          </button>
         </div>
       </header>
 
@@ -189,18 +206,20 @@ export default function EvalView({ evaluationId, onBack }: EvalViewProps) {
         {/* Right Column: DiffViewer & FeedbackPanel */}
         <div className="w-1/2 h-full overflow-y-auto space-y-4 pr-2">
           {message && (
-            <div className="p-3 bg-blue-50 border border-blue-200 text-blue-800 text-xs rounded-xl font-medium">
-              {message}
-            </div>
+            <AlertBanner
+              tone={message.toLowerCase().includes("fail") ? "error" : "success"}
+              title={message.toLowerCase().includes("fail") ? "Action failed" : "Done"}
+              message={message}
+            />
           )}
 
           {/* Keyboard Shortcuts Helper */}
-          <div className="bg-gray-100 border border-gray-200 rounded-lg px-3 py-1.5 text-[11px] text-gray-600 flex items-center justify-between">
-            <span className="font-semibold text-gray-700">Keyboard Shortcuts:</span>
-            <div className="flex gap-3">
-              <span><kbd className="bg-white border rounded px-1 font-mono">A</kbd> Accept AI</span>
-              <span><kbd className="bg-white border rounded px-1 font-mono">E</kbd> Edit Score</span>
-              <span><kbd className="bg-white border rounded px-1 font-mono">N</kbd> Next Criterion</span>
+          <div className="rounded-lg px-3 py-1.5 text-[11px] flex items-center justify-between flex-wrap gap-2 border" style={{ background: "var(--brand-50)", borderColor: "var(--border)", color: "var(--muted)" }}>
+            <span className="font-semibold" style={{ color: "var(--text)" }}>Keyboard shortcuts</span>
+            <div className="flex gap-3 items-center">
+              <span className="inline-flex items-center gap-1"><Tag>A</Tag> Accept AI</span>
+              <span className="inline-flex items-center gap-1"><Tag>E</Tag> Edit Score</span>
+              <span className="inline-flex items-center gap-1"><Tag>N</Tag> Next Criterion</span>
             </div>
           </div>
 
@@ -220,6 +239,45 @@ export default function EvalView({ evaluationId, onBack }: EvalViewProps) {
           />
         </div>
       </div>
+
+      {/* Sticky publish bar */}
+      <div className="sticky bottom-0 border-t px-6 py-3 flex items-center justify-between gap-3 flex-wrap" style={{ background: "var(--surface)", borderColor: "var(--border)", boxShadow: "0 -6px 20px rgba(30,42,120,.08)" }}>
+        <span className="text-xs" style={{ color: "var(--muted)" }} aria-live="polite">
+          {evaluation.status === "PUBLISHED"
+            ? "Published to the student."
+            : `${reviews.length} of ${criteria.length} criteria reviewed`}
+        </span>
+        <Tooltip label={allReviewed ? "Publish this evaluation to the student" : "Review every criterion before publishing"}>
+          <span>
+            <button
+              type="button"
+              onClick={() => setConfirmPublish(true)}
+              disabled={!allReviewed || publishing || evaluation.status === "PUBLISHED"}
+              className="gf-btn-primary nudge disabled:opacity-50"
+              style={evaluation.status === "PUBLISHED" ? { background: "var(--ok)" } : undefined}
+            >
+              {evaluation.status === "PUBLISHED" ? (
+                <><Icon name="ok" size={15} /> Published</>
+              ) : publishing ? (
+                <><Spinner size={14} /> Publishing…</>
+              ) : allReviewed ? (
+                <>Publish to Student <span className="icon" aria-hidden="true">→</span></>
+              ) : (
+                `Publish (${criteria.length - reviews.length} unreviewed)`
+              )}
+            </button>
+          </span>
+        </Tooltip>
+      </div>
+
+      <ConfirmDialog
+        open={confirmPublish}
+        title="Publish to student?"
+        message="The final score and per-criterion feedback will become visible to the student immediately. This cannot be unpublished from here."
+        confirmLabel="Publish results"
+        onCancel={() => setConfirmPublish(false)}
+        onConfirm={() => { setConfirmPublish(false); handlePublish(); }}
+      />
     </div>
   );
 }

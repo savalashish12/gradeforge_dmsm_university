@@ -2,7 +2,8 @@ import { useState, type FormEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { QRCodeSVG } from "qrcode.react";
 import { API_BASE, api } from "../lib/api";
-import { Countdown } from "../components/ui";
+import { ConfirmDialog, CountdownRing, Modal, ProgressBar } from "../components/ui";
+import { Icon } from "../lib/icons";
 
 const inputCls = "border rounded-lg px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-blue-500";
 const selectCls = `${inputCls} bg-white`;
@@ -34,6 +35,11 @@ function SessionCard({ token, s }: { token: string; s: SessionRow }) {
   const [absentId, setAbsentId] = useState("");
   const [manualId, setManualId] = useState("");
   const [projector, setProjector] = useState(false);
+  const [projectorKey, setProjectorKey] = useState(false);
+  const [manualOpen, setManualOpen] = useState(false);
+  const [manualReason, setManualReason] = useState("");
+  const [confirmClose, setConfirmClose] = useState(false);
+  const [copied, setCopied] = useState(false);
   const [msg, setMsg] = useState("");
 
   const status = useQuery({
@@ -98,8 +104,7 @@ function SessionCard({ token, s }: { token: string; s: SessionRow }) {
   async function markManual(e: FormEvent) {
     e.preventDefault();
     if (!manualId) return;
-    const reason = window.prompt("Reason for manual attendance:");
-    if (!reason?.trim()) {
+    if (!manualReason.trim()) {
       setMsg("A reason is required for manual attendance.");
       return;
     }
@@ -107,13 +112,26 @@ function SessionCard({ token, s }: { token: string; s: SessionRow }) {
     try {
       await api(`/attendance/sessions/${s.id}/manual`, token, {
         method: "POST",
-        body: JSON.stringify({ user_id: manualId, reason: reason.trim() }),
+        body: JSON.stringify({ user_id: manualId, reason: manualReason.trim() }),
       });
       setManualId("");
+      setManualReason("");
+      setManualOpen(false);
       status.refetch();
       qc.invalidateQueries({ queryKey: ["/attendance/today"] });
     } catch (err) {
       setMsg(err instanceof Error ? err.message : "Failed");
+    }
+  }
+
+  async function copyKey() {
+    if (!key) return;
+    try {
+      await navigator.clipboard.writeText(key);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 2000);
+    } catch {
+      /* clipboard unavailable */
     }
   }
 
@@ -132,7 +150,7 @@ function SessionCard({ token, s }: { token: string; s: SessionRow }) {
         </div>
         <div className="flex gap-2">
           {s.is_active ? (
-            <button onClick={close} className="px-3 py-1.5 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-lg text-xs font-medium border">Close</button>
+            <button onClick={() => setConfirmClose(true)} className="px-3 py-1.5 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-lg text-xs font-medium border">End early</button>
           ) : (
             <button onClick={start} className="px-3 py-1.5 bg-green-600 hover:bg-green-700 text-white rounded-lg text-xs font-semibold">Start / show key</button>
           )}
@@ -148,7 +166,17 @@ function SessionCard({ token, s }: { token: string; s: SessionRow }) {
             <div className="text-center">
               <div className="text-[11px] text-gray-400 uppercase tracking-widest mb-1">display this key</div>
               <div className="text-4xl font-mono font-bold tracking-[0.3em]">{key}</div>
-              {expiry && <div className="text-xs text-gray-300 mt-1">expires in <Countdown to={expiry} /></div>}
+              <div className="flex items-center justify-center gap-3 mt-3">
+                {expiry && <CountdownRing to={expiry} totalMs={120000} size={76} />}
+                <span className="flex flex-col gap-1.5">
+                  <button type="button" onClick={copyKey} className="text-[11px] px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 border border-white/20 inline-flex items-center gap-1.5">
+                    <Icon name="copy" size={13} /> {copied ? "Copied" : "Copy key"}
+                  </button>
+                  <button type="button" onClick={() => setProjectorKey(true)} className="text-[11px] px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 border border-white/20 inline-flex items-center gap-1.5">
+                    <Icon name="eye" size={13} /> Project key
+                  </button>
+                </span>
+              </div>
             </div>
             {qrToken && (
               <div className="text-center">
@@ -162,8 +190,16 @@ function SessionCard({ token, s }: { token: string; s: SessionRow }) {
         </div>
       )}
       {projector && qrToken && (
-        <div className="fixed inset-0 z-50 bg-black/90 flex flex-col items-center justify-center gap-4" onClick={() => setProjector(false)}>
+        <div className="fixed inset-0 z-50 bg-black/90 flex flex-col items-center justify-center gap-4" onClick={() => setProjector(false)} role="dialog" aria-label="QR projector view">
           <div className="bg-white rounded-2xl p-4"><QRCodeSVG value={qrToken} size={320} /></div>
+          <p className="text-gray-300 text-xs">Tap anywhere to close</p>
+        </div>
+      )}
+      {projectorKey && key && (
+        <div className="fixed inset-0 z-50 bg-black/90 flex flex-col items-center justify-center gap-5" onClick={() => setProjectorKey(false)} role="dialog" aria-label="Key projector view">
+          <p className="text-gray-300 text-xs uppercase tracking-widest">Attendance key — {s.subject_name ?? ""}</p>
+          <div className="font-mono font-bold text-white" style={{ fontSize: "clamp(3rem, 10vw, 6rem)", letterSpacing: "0.18em" }}>{key}</div>
+          {expiry && <CountdownRing to={expiry} totalMs={120000} size={96} />}
           <p className="text-gray-300 text-xs">Tap anywhere to close</p>
         </div>
       )}
@@ -171,6 +207,15 @@ function SessionCard({ token, s }: { token: string; s: SessionRow }) {
 
       {open && (
         <div className="mt-3 border-t pt-3 space-y-3">
+          {(records.length + unmarked.length) > 0 && (
+            <div>
+              <div className="flex justify-between text-[11px] mb-1" style={{ color: "var(--muted)" }}>
+                <span>Marked {records.length} / {records.length + unmarked.length}</span>
+                <span className="font-bold">{Math.round((records.length / Math.max(1, records.length + unmarked.length)) * 100)}%</span>
+              </div>
+              <ProgressBar value={(records.length / Math.max(1, records.length + unmarked.length)) * 100} />
+            </div>
+          )}
           {records.length === 0 ? (
             <p className="text-[11px] text-gray-400">Nobody marked yet.</p>
           ) : (
@@ -181,7 +226,12 @@ function SessionCard({ token, s }: { token: string; s: SessionRow }) {
                   <tr key={r.user_id} className="border-b last:border-0">
                     <td className="py-1.5 font-medium text-gray-900">{r.user_name ?? r.user_id}</td>
                     <td className={`py-1.5 font-semibold ${r.status === "PRESENT" ? "text-green-700" : "text-red-600"}`}>{r.status}</td>
-                    <td className="py-1.5 text-gray-500">{r.method === "qr" ? "▦ QR" : r.method === "manual" ? "✎ manual" : "key"}</td>
+                    <td className="py-1.5 text-gray-500">
+                      <span className="inline-flex items-center gap-1">
+                        <Icon name={r.method === "qr" ? "qrCode" : r.method === "manual" ? "edit" : "keyRound"} size={13} />
+                        {r.method === "qr" ? "QR" : r.method === "manual" ? "manual" : "key"}
+                      </span>
+                    </td>
                     <td className="py-1.5 text-gray-400">{r.marked_at?.slice(11, 16) ?? "—"}</td>
                   </tr>
                 ))}
@@ -198,16 +248,57 @@ function SessionCard({ token, s }: { token: string; s: SessionRow }) {
             </form>
           )}
           {unmarked.length > 0 && (
-            <form onSubmit={markManual} className="flex gap-2 items-center">
-              <select value={manualId} onChange={(e) => setManualId(e.target.value)} className={`${selectCls} flex-1`}>
-                <option value="">— mark a student present manually —</option>
-                {unmarked.map((u: any) => <option key={u.user_id} value={u.user_id}>{u.student_name}</option>)}
-              </select>
-              <button className="px-3 py-2 bg-green-50 hover:bg-green-100 text-green-700 rounded-lg text-xs font-medium border border-green-200">Manual present</button>
-            </form>
+            <button type="button" onClick={() => setManualOpen(true)} className="px-3 py-2 bg-green-50 hover:bg-green-100 text-green-700 rounded-lg text-xs font-medium border border-green-200 inline-flex items-center gap-1.5">
+              <Icon name="edit" size={14} /> Manual present
+            </button>
           )}
         </div>
       )}
+
+      <ConfirmDialog
+        open={confirmClose}
+        title="End this session early?"
+        message="Students who have not marked yet will no longer be able to join this session."
+        confirmLabel="End session"
+        danger
+        onCancel={() => setConfirmClose(false)}
+        onConfirm={() => { setConfirmClose(false); close(); }}
+      />
+
+      <Modal
+        open={manualOpen}
+        title="Manual attendance"
+        onClose={() => setManualOpen(false)}
+        footer={
+          <>
+            <button type="button" className="gf-btn-ghost" onClick={() => setManualOpen(false)}>Cancel</button>
+            <button type="submit" form="gf-manual-form" className="gf-btn-primary" disabled={!manualId || !manualReason.trim()}>Mark present</button>
+          </>
+        }
+      >
+        <form id="gf-manual-form" onSubmit={markManual} className="space-y-3">
+          <label className="block text-xs font-medium" style={{ color: "var(--muted)" }}>
+            Student
+            <select value={manualId} onChange={(e) => setManualId(e.target.value)} className={`${selectCls} w-full mt-1`} aria-label="Student">
+              <option value="">— select a student —</option>
+              {unmarked.map((u: any) => <option key={u.user_id} value={u.user_id}>{u.student_name}</option>)}
+            </select>
+          </label>
+          <label className="block text-xs font-medium" style={{ color: "var(--muted)" }}>
+            Reason (required, written to the audit log)
+            <textarea
+              value={manualReason}
+              onChange={(e) => setManualReason(e.target.value)}
+              rows={3}
+              className="gf-input w-full mt-1"
+              style={{ padding: ".55rem .75rem" }}
+              placeholder="e.g. Student arrived late with prior permission"
+              aria-invalid={Boolean(msg && !manualReason.trim())}
+            />
+          </label>
+          {msg && <p className="text-[11px] font-medium" style={{ color: "var(--danger)" }} role="alert">{msg}</p>}
+        </form>
+      </Modal>
     </div>
   );
 }

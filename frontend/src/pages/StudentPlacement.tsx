@@ -1,6 +1,10 @@
 import { useState, type FormEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { API_BASE, api } from "../lib/api";
+import {
+  ConfirmDialog, Countdown, EmptyState, FileDropzone, PageHeader, StatusPill, Stepper, Tabs, Tag,
+} from "../components/ui";
+import { Icon } from "../lib/icons";
 
 const inputCls = "border rounded-lg px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-blue-500 w-full";
 
@@ -12,6 +16,9 @@ export default function StudentPlacement({ token }: { token: string }) {
   const [status, setStatus] = useState<string | null>(null);
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
+  const [tab, setTab] = useState("profile");
+  const [skillDraft, setSkillDraft] = useState("");
+  const [confirmDrive, setConfirmDrive] = useState<any | null>(null);
 
   const profileQ = useQuery({
     queryKey: ["/placement/profile", token],
@@ -29,9 +36,21 @@ export default function StudentPlacement({ token }: { token: string }) {
     enabled: !!token,
   });
 
+  const marksQ = useQuery({
+    queryKey: ["/marks/mine", token],
+    queryFn: () => api("/marks/mine", token ?? ""),
+    enabled: !!token,
+  });
+  const isJunior = (marksQ.data as any)?.wing === "junior";
+
   const profile = profileQ.data;
   const drives: any[] = drivesQ.data ?? [];
   const apps: any[] = appsQ.data ?? [];
+  const skillsValue: string = skills ?? profile?.skills ?? "";
+  const skillTags: string[] = skillsValue.split(",").map((s: string) => s.trim()).filter(Boolean);
+  function setSkillTags(tags: string[]) {
+    setSkills(tags.join(", "));
+  }
 
   async function saveProfile(e: FormEvent) {
     e.preventDefault();
@@ -88,12 +107,19 @@ export default function StudentPlacement({ token }: { token: string }) {
 
   return (
     <div className="space-y-5">
-      <div>
-        <h1 className="text-xl font-bold text-gray-900">Placement</h1>
-        <p className="text-xs text-gray-500 mt-1">Training & Placement cell — complete your profile, apply to open drives.</p>
-      </div>
-      {msg && <p className="text-xs text-gray-700 bg-gray-100 border rounded-xl px-3 py-2">{msg}</p>}
+      <PageHeader title="Placement" subtitle="Training & Placement cell — complete your profile, apply to open drives." />
+      {msg && <p className="text-xs text-gray-700 bg-gray-100 border rounded-xl px-3 py-2" role="status">{msg}</p>}
+      <Tabs
+        tabs={[
+          { key: "profile", label: "Profile" },
+          { key: "drives", label: "Open Drives" },
+          { key: "applications", label: "My Applications" },
+        ]}
+        active={tab}
+        onChange={setTab}
+      />
 
+      {tab === "profile" && (
       <section className="bg-white border rounded-2xl p-4 shadow-xs space-y-3">
         <div className="flex items-center justify-between">
           <h2 className="text-sm font-semibold text-gray-800">Placement profile</h2>
@@ -106,10 +132,29 @@ export default function StudentPlacement({ token }: { token: string }) {
           )}
         </div>
         <form onSubmit={saveProfile} className="grid md:grid-cols-2 gap-3">
-          <label className="text-[11px] text-gray-500 font-medium flex flex-col gap-1">
-            <span>Skills</span>
-            <input defaultValue={profile?.skills ?? ""} onChange={(e) => setSkills(e.target.value)} placeholder="Python, SQL, React" className={inputCls} />
-          </label>
+          <div className="flex flex-col gap-1.5">
+            <span className="text-[11px] text-gray-500 font-medium">Skills</span>
+            <div className="flex flex-wrap gap-1.5">
+              {skillTags.map((t: string) => (
+                <Tag key={t} onRemove={() => setSkillTags(skillTags.filter((x: string) => x !== t))}>{t}</Tag>
+              ))}
+            </div>
+            <input
+              aria-label="Add a skill (press Enter)"
+              value={skillDraft}
+              onChange={(e) => setSkillDraft(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" || e.key === ",") {
+                  e.preventDefault();
+                  const v = skillDraft.trim().replace(/,$/, "");
+                  if (v && !skillTags.includes(v)) setSkillTags([...skillTags, v]);
+                  setSkillDraft("");
+                }
+              }}
+              placeholder="Type a skill + Enter"
+              className={inputCls}
+            />
+          </div>
           <label className="text-[11px] text-gray-500 font-medium flex flex-col gap-1">
             <span>LinkedIn URL</span>
             <input defaultValue={profile?.linkedin_url ?? ""} onChange={(e) => setLinkedin(e.target.value)} placeholder="https://linkedin.com/in/…" className={inputCls} />
@@ -130,19 +175,24 @@ export default function StudentPlacement({ token }: { token: string }) {
             <button disabled={busy} className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-semibold disabled:opacity-50">
               {busy ? "Saving…" : "Save profile"}
             </button>
-            <label className="px-3 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-lg text-xs font-medium border cursor-pointer">
-              Upload resume (PDF)
-              <input type="file" accept="application/pdf" className="hidden" onChange={(e) => uploadResume(e.target.files?.[0] ?? null)} />
-            </label>
+            <FileDropzone onFile={(f) => uploadResume(f)} accept=".pdf" maxMB={5} label="Upload resume (PDF)" />
           </div>
         </form>
-        {profile?.resume_path && <p className="text-[11px] text-gray-400">Resume on file ✓</p>}
+        {profile?.resume_path && <p className="text-[11px] inline-flex items-center gap-1" style={{ color: "var(--ok)" }}><Icon name="ok" size={13} /> Resume on file</p>}
       </section>
+      )}
 
+      {tab === "drives" && (
       <section className="space-y-3">
         <h2 className="text-lg font-semibold text-gray-900">Open drives</h2>
-        {drives.length === 0 ? (
-          <p className="text-xs text-gray-400 py-4 text-center bg-white border rounded-2xl">No open drives right now — check back soon.</p>
+        {isJunior ? (
+          <EmptyState
+            title="Placement drives are for UG/PG students"
+            hint="Junior College students are not part of the placement cell yet. Explore Academics for your programme details."
+            icon={<Icon name="placement" size={34} />}
+          />
+        ) : drives.length === 0 ? (
+          <EmptyState title="No open drives right now" hint="Check back soon — new drives appear here as companies confirm." icon={<Icon name="drives" size={34} />} />
         ) : (
           drives.map((d: any) => (
             <div key={d.id} className="bg-white border rounded-2xl p-4 shadow-xs">
@@ -152,19 +202,23 @@ export default function StudentPlacement({ token }: { token: string }) {
                   <div className="text-[11px] text-gray-500 mt-0.5">
                     {d.job_role ?? "Role"} · {d.location ?? "—"}
                     {d.package_min_lpa != null && <> · {d.package_min_lpa}–{d.package_max_lpa} LPA</>}
-                    {d.apply_deadline && <> · apply by {d.apply_deadline}</>}
+                    {d.apply_deadline && (String(d.apply_deadline).includes("T")
+                      ? <> · apply within <Countdown to={d.apply_deadline} /></>
+                      : <> · apply by {d.apply_deadline}</>)}
                   </div>
                 </div>
                 <div className="flex items-center gap-2">
                   {d.eligible ? (
-                    <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-green-100 text-green-800 border border-green-200">Eligible</span>
+                    <StatusPill status="published" label="Eligible" />
                   ) : (
-                    <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-red-100 text-red-700 border border-red-200">Not eligible</span>
+                    <StatusPill status="failed" label="Not eligible" />
                   )}
                   <button
+                    type="button"
                     disabled={!d.eligible}
-                    onClick={() => apply(d.id)}
-                    className="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-semibold disabled:opacity-40"
+                    onClick={() => setConfirmDrive(d)}
+                    className="gf-btn-primary text-xs disabled:opacity-40"
+                    style={{ padding: ".45rem .8rem" }}
                   >
                     Apply
                   </button>
@@ -179,25 +233,52 @@ export default function StudentPlacement({ token }: { token: string }) {
           ))
         )}
       </section>
+      )}
 
+      {tab === "applications" && (
       <section className="bg-white border rounded-2xl p-4 shadow-xs">
         <h2 className="text-sm font-semibold text-gray-800 mb-3">My applications</h2>
         {apps.length === 0 ? (
-          <p className="text-xs text-gray-400">No applications yet.</p>
+          <EmptyState title="No applications yet" hint="When you apply to a drive it will appear here with its status timeline." icon={<Icon name="placements" size={32} />} />
         ) : (
-          <ol className="space-y-2">
-            {apps.map((a: any) => (
-              <li key={a.id} className="flex items-center justify-between border-b last:border-0 pb-2 text-xs">
-                <span className="font-medium text-gray-900">{a.drive_title}</span>
-                <span className="flex items-center gap-2">
-                  <span className="text-gray-400">{String(a.updated_at ?? a.created_at ?? "").slice(0, 10)}</span>
-                  <span className="font-bold px-2 py-0.5 rounded-full bg-blue-100 text-blue-700 border border-blue-200">{String(a.status).replace(/_/g, " ")}</span>
-                </span>
-              </li>
-            ))}
+          <ol className="space-y-4">
+            {apps.map((a: any) => {
+              const st = String(a.status ?? "");
+              const stageIdx = ["applied", "shortlisted", "interviewed", "selected", "offer_accepted"].indexOf(st);
+              return (
+                <li key={a.id} className="border-b last:border-0 pb-3">
+                  <div className="flex items-center justify-between gap-2 flex-wrap text-xs">
+                    <span className="font-medium text-gray-900">{a.drive_title}</span>
+                    <span className="flex items-center gap-2">
+                      <span className="text-gray-400">{String(a.updated_at ?? a.created_at ?? "").slice(0, 10)}</span>
+                      <StatusPill status={st === "rejected" ? "failed" : st === "selected" || st === "offer_accepted" ? "published" : "processing"} label={st.replace(/_/g, " ")} />
+                    </span>
+                  </div>
+                  {st !== "rejected" && stageIdx >= 0 && (
+                    <div className="mt-2.5">
+                      <Stepper steps={["Applied", "Shortlisted", "Interviewed", "Selected"]} current={Math.min(stageIdx, 3)} />
+                    </div>
+                  )}
+                </li>
+              );
+            })}
           </ol>
         )}
       </section>
+      )}
+
+      <ConfirmDialog
+        open={!!confirmDrive}
+        title="Apply to this drive?"
+        message={confirmDrive ? `${confirmDrive.title} · ${confirmDrive.company_name} — your profile and resume on file will be shared with the placement cell.` : ""}
+        confirmLabel="Apply now"
+        onCancel={() => setConfirmDrive(null)}
+        onConfirm={() => {
+          const id = confirmDrive?.id;
+          setConfirmDrive(null);
+          if (id) apply(id);
+        }}
+      />
     </div>
   );
 }

@@ -1,9 +1,13 @@
-import { useState, type ChangeEvent, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { api } from "../lib/api";
+import { api, API_BASE } from "../lib/api";
 import { useStore } from "../store";
-import { StatusBadge } from "../components/StatusBadge";
 import { useEvalStatus } from "../hooks/useEvalStatus";
+import {
+  Countdown, DataTable, EmptyState, FileDropzone, FilterChips, LiveStatus, ProgressBar,
+  Select, Spinner, StatusPill, Stepper, useToast,
+} from "../components/ui";
+import { Icon } from "../lib/icons";
 import AttendancePanel from "./AttendancePanel.tsx";
 import MarksView from "./MarksView.tsx";
 import NotificationBell from "../components/NotificationBell.tsx";
@@ -11,14 +15,14 @@ import PerformanceDashboard from "./PerformanceDashboard.tsx";
 
 type Assignment = { id: string; name: string; due_date: string | null };
 
-function dueLabel(iso: string | null): { text: string; urgent: boolean } {
-  if (!iso) return { text: "No due date", urgent: false };
+function dueLabel(iso: string | null): { text: string; urgent: boolean; overdue: boolean; msLeft: number | null } {
+  if (!iso) return { text: "No due date", urgent: false, overdue: false, msLeft: null };
   const ms = new Date(iso).getTime() - Date.now();
   const days = Math.floor(ms / 86400000);
-  if (ms < 0) return { text: `Overdue by ${Math.max(1, -days)}d`, urgent: true };
-  if (days === 0) return { text: "Due today", urgent: true };
-  if (days === 1) return { text: "Due tomorrow", urgent: true };
-  return { text: `Due in ${days}d`, urgent: days <= 3 };
+  if (ms < 0) return { text: `Overdue by ${Math.max(1, -days)}d`, urgent: true, overdue: true, msLeft: ms };
+  if (days === 0) return { text: "Due today", urgent: true, overdue: false, msLeft: ms };
+  if (days === 1) return { text: "Due tomorrow", urgent: true, overdue: false, msLeft: ms };
+  return { text: `Due in ${days}d`, urgent: days <= 3, overdue: false, msLeft: ms };
 }
 type Submission = {
   id: string;
@@ -39,6 +43,9 @@ export default function StudentPortal({ embedded = false }: { embedded?: boolean
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
   const [selectedEvalId, setSelectedEvalId] = useState<string | null>(null);
+  const [chip, setChip] = useState<string[]>([]);
+  const [subjectFilter, setSubjectFilter] = useState("");
+  const toast = useToast();
 
   const assignments = useQuery({
     queryKey: ["assignments", token],
@@ -64,10 +71,35 @@ export default function StudentPortal({ embedded = false }: { embedded?: boolean
   const inFlightSub = subs.find((s) => s.status === "QUEUED" || s.status === "PROCESSING");
   const liveStatus = useEvalStatus(inFlightSub ? inFlightSub.id : null);
 
-  function pickFile(e: ChangeEvent<HTMLInputElement>) {
-    setFile(e.target.files?.[0] ?? null);
+  function pickFile(f: File | null) {
+    setFile(f);
     setMsg("");
   }
+
+  const subFor = (assignmentId: string) => subs.find((s) => s.assignment_id === assignmentId);
+  const chipActive = chip[0] ?? "all";
+  const visibleRows = rows.filter((a) => {
+    const sub = subFor(a.id);
+    if (chipActive === "not-submitted" && sub) return false;
+    if (chipActive === "submitted" && !sub) return false;
+    if (chipActive === "evaluated" && !(sub && ["DONE", "PUBLISHED", "FLAGGED"].includes(sub.status))) return false;
+    if (subjectFilter && (a as any).subject_id !== subjectFilter && (a as any).subject_name !== subjectFilter) return false;
+    return true;
+  });
+  const subjectSeen = new Map<string, string>();
+  rows.forEach((a: any) => {
+    if (a.subject_name) subjectSeen.set(String(a.subject_id ?? a.subject_name), String(a.subject_name));
+  });
+  const subjectOptions = [...subjectSeen.entries()].map(([value, label]) => ({ value, label }));
+  const liveStepIndex = (() => {
+    const st = (liveStatus.step ?? "").toLowerCase();
+    const status = liveStatus.status || inFlightSub?.status || "";
+    if (["DONE", "PUBLISHED", "FLAGGED"].includes(status)) return 4;
+    if (st.includes("consistency")) return 3;
+    if (st.includes("ai") || st.includes("evaluation")) return 2;
+    if (st.includes("pars") || status === "PROCESSING") return 1;
+    return 0;
+  })();
 
   async function doUpload(e: FormEvent, assignmentId: string) {
     e.preventDefault();
@@ -81,18 +113,20 @@ export default function StudentPortal({ embedded = false }: { embedded?: boolean
       const form = new FormData();
       form.append("assignment_id", assignmentId);
       form.append("file", file);
-      const res = await fetch("http://127.0.0.1:8000/submissions/upload", {
+      const res = await fetch(`${API_BASE}/submissions/upload`, {
         method: "POST",
         headers: { Authorization: `Bearer ${token}` },
         body: form,
       });
       if (!res.ok) throw new Error(await res.text());
       setMsg("Uploaded — status: QUEUED.");
+      toast.show("Submitted — evaluation queued.", "success");
       setFile(null);
       setUploadFor(null);
       queryClient.invalidateQueries({ queryKey: ["mine"] });
     } catch (err) {
       setMsg(`Upload failed: ${err instanceof Error ? err.message : err}`);
+      toast.show("Upload failed — please try again.", "error");
     } finally {
       setBusy(false);
     }
@@ -123,69 +157,99 @@ export default function StudentPortal({ embedded = false }: { embedded?: boolean
       <main className={embedded ? "space-y-8" : "max-w-4xl mx-auto px-6 py-8 space-y-8"}>
         {/* Realtime Live Processing Alert */}
         {inFlightSub && (
-          <div className="bg-blue-50 border border-blue-200 rounded-2xl p-4 flex items-center justify-between text-xs text-blue-900">
-            <div className="flex items-center gap-3">
-              <span className="relative flex h-3 w-3">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-blue-400 opacity-75"></span>
-                <span className="relative inline-flex rounded-full h-3 w-3 bg-blue-500"></span>
-              </span>
-              <div>
-                <span className="font-semibold">Live Evaluation in Progress:</span>{" "}
-                {inFlightSub.assignment_name} ({inFlightSub.file})
-                {liveStatus.step && (
-                  <span className="ml-2 font-mono bg-blue-100 text-blue-800 px-2 py-0.5 rounded">
-                    Step: {liveStatus.step}
-                  </span>
-                )}
+          <div className="rounded-2xl border p-4 space-y-3" style={{ background: "color-mix(in srgb, var(--info) 7%, var(--surface))", borderColor: "var(--border)" }}>
+            <div className="flex items-center justify-between gap-3 flex-wrap">
+              <div className="flex items-center gap-3 text-xs" style={{ color: "var(--text)" }}>
+                <span className="live-dot" aria-hidden="true" />
+                <div>
+                  <span className="font-semibold">Live Evaluation in Progress:</span>{" "}
+                  {inFlightSub.assignment_name} ({inFlightSub.file})
+                </div>
               </div>
+              <span className="flex items-center gap-2">
+                <LiveStatus label="Connected" />
+                <StatusPill status={liveStatus.status || inFlightSub.status} />
+              </span>
             </div>
-            <StatusBadge status={liveStatus.status || inFlightSub.status} />
+            <Stepper
+              steps={["Queued", "Processing", "AI Evaluation", "Consistency Check", "Completed"]}
+              current={liveStepIndex}
+            />
           </div>
         )}
 
         {/* Assignments */}
         <section>
-          <h2 className="text-lg font-semibold mb-3 text-gray-900">My Assignments</h2>
+          <h2 className="text-lg font-semibold mb-3" style={{ color: "var(--text)" }}>My Assignments</h2>
+          <div className="flex flex-wrap items-end gap-3 mb-3">
+            <FilterChips
+              label="Filter assignments"
+              options={[
+                { value: "all", label: "All" },
+                { value: "not-submitted", label: "Not submitted" },
+                { value: "submitted", label: "Submitted" },
+                { value: "evaluated", label: "Evaluated" },
+              ]}
+              values={chip}
+              onToggle={(v) => setChip(v === "all" ? [] : chip.includes(v) ? [] : [v])}
+            />
+            {subjectOptions.length > 0 && (
+              <Select
+                label="Subject"
+                value={subjectFilter}
+                onChange={setSubjectFilter}
+                options={[{ value: "", label: "All subjects" }, ...subjectOptions]}
+              />
+            )}
+          </div>
           {rows.length === 0 && (
-            <p className="text-gray-500">No assignments yet — your instructor will add them.</p>
+            <EmptyState title="No assignments yet" hint="Your instructor will add assignments here." icon={<Icon name="assignments" size={34} />} />
+          )}
+          {rows.length > 0 && visibleRows.length === 0 && (
+            <EmptyState title="No assignments match this filter" hint="Try a different filter above." icon={<Icon name="assignments" size={34} />} />
           )}
           <div className="space-y-3">
-            {rows.map((a) => {
+            {visibleRows.map((a) => {
               const due = dueLabel(a.due_date);
+              const dueTone = due.overdue ? "var(--danger)" : due.urgent ? "var(--warn)" : "var(--ok)";
+              const sub = subFor(a.id);
               return (
-              <div key={a.id} className="bg-white border rounded-xl p-4 shadow-xs">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <span className="font-medium text-gray-900">{a.name}</span>
+              <div key={a.id} className="gf-card p-4">
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <div className="flex items-center gap-2 flex-wrap min-w-0">
+                    <span className="font-medium" style={{ color: "var(--text)" }}>{a.name}</span>
+                    {sub && <StatusPill status={sub.status} />}
                     <span
-                      className={`ml-2 text-[11px] font-semibold px-2 py-0.5 rounded-full border ${
-                        due.urgent
-                          ? "bg-red-100 text-red-700 border-red-200"
-                          : "bg-gray-100 text-gray-500 border-gray-200"
-                      }`}
+                      className="text-[11px] font-semibold px-2 py-0.5 rounded-full border inline-flex items-center gap-1"
+                      style={{ color: dueTone, borderColor: "var(--border)", background: "var(--surface)" }}
                     >
-                      {due.text}
+                      <Icon name="years" size={12} />
+                      {due.msLeft !== null && due.msLeft > 0 && due.msLeft < 86400000 && a.due_date ? <><Countdown to={a.due_date} /> left</> : due.text}
                       {a.due_date ? ` · ${a.due_date.slice(0, 10)}` : ""}
                     </span>
                   </div>
                   <button
+                    type="button"
                     onClick={() => {
                       setUploadFor(uploadFor === a.id ? null : a.id);
                       setMsg("");
                     }}
-                    className="text-xs px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg transition font-medium"
+                    className="gf-btn-primary text-xs"
+                    style={{ padding: ".45rem .8rem" }}
                   >
-                    {uploadFor === a.id ? "Cancel" : "Upload submission"}
+                    <Icon name="upload" size={14} /> {uploadFor === a.id ? "Cancel" : "Upload submission"}
                   </button>
                 </div>
                 {uploadFor === a.id && (
-                  <form onSubmit={(e) => doUpload(e, a.id)} className="mt-3 flex items-center gap-2">
-                    <input type="file" accept=".pdf,.docx" onChange={pickFile} className="text-xs" />
+                  <form onSubmit={(e) => doUpload(e, a.id)} className="mt-3 space-y-2">
+                    <FileDropzone onFile={(f) => pickFile(f)} accept=".pdf,.docx" maxMB={10} label="Drop your PDF/DOCX here, or click to browse" />
+                    {file && <p className="text-xs" style={{ color: "var(--muted)" }}>Selected: {file.name}</p>}
                     <button
-                      disabled={busy}
-                      className="text-xs px-3 py-1.5 bg-green-600 hover:bg-green-700 text-white rounded-lg disabled:opacity-50 font-medium transition"
+                      type="submit"
+                      disabled={busy || !file}
+                      className="gf-btn-primary nudge text-xs disabled:opacity-50"
                     >
-                      {busy ? "Uploading…" : "Submit"}
+                      {busy ? <Spinner size={14} /> : <Icon name="upload" size={14} />} {busy ? "Uploading…" : "Submit assignment"}
                     </button>
                   </form>
                 )}
@@ -193,61 +257,41 @@ export default function StudentPortal({ embedded = false }: { embedded?: boolean
               );
             })}
           </div>
-          {msg && <p className="text-xs mt-2 text-gray-600">{msg}</p>}
+          {msg && <p className="text-xs mt-2" style={{ color: "var(--muted)" }} role="status">{msg}</p>}
         </section>
 
         {/* Submissions */}
         <section>
           <h2 className="text-lg font-semibold mb-3 text-gray-900">My Submissions</h2>
           {subs.length === 0 ? (
-            <p className="text-gray-500">Nothing submitted yet.</p>
+            <EmptyState title="Nothing submitted yet" hint="Upload a submission from the assignments list above." icon={<Icon name="upload" size={34} />} />
           ) : (
-            <div className="bg-white border rounded-xl overflow-hidden shadow-xs">
-              <table className="w-full text-xs">
-                <thead>
-                  <tr className="text-left text-gray-400 border-b bg-gray-50/50">
-                    <th className="p-3">Assignment</th>
-                    <th className="p-3">File</th>
-                    <th className="p-3">Submitted</th>
-                    <th className="p-3">Status</th>
-                    <th className="p-3 text-right">Details</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {subs.map((s) => (
-                    <tr key={s.id} className="border-b last:border-0 hover:bg-gray-50/50">
-                      <td className="p-3 font-medium text-gray-900">{s.assignment_name}</td>
-                      <td className="p-3 text-gray-600">{s.file}</td>
-                      <td className="p-3 text-gray-500">
-                        {s.submitted_at?.slice(0, 16).replace("T", " ") ?? "—"}
-                      </td>
-                      <td className="p-3">
-                        <StatusBadge status={s.status} />
-                      </td>
-                      <td className="p-3 text-right">
-                        {s.evaluation_id || s.evaluation?.id ? (
-                          <button
-                            onClick={() =>
-                              setSelectedEvalId(
-                                selectedEvalId === (s.evaluation_id || s.evaluation?.id)
-                                  ? null
-                                  : (s.evaluation_id || s.evaluation?.id)!
-                              )
-                            }
-                            className="px-2.5 py-1 text-xs text-blue-600 hover:bg-blue-50 rounded font-medium transition"
-                          >
-                            {selectedEvalId === (s.evaluation_id || s.evaluation?.id)
-                              ? "Close"
-                              : "View Breakdown →"}
-                          </button>
-                        ) : (
-                          <span className="text-gray-400">—</span>
-                        )}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+            <div className="gf-card p-3">
+              <DataTable
+                columns={[
+                  { key: "assignment_name", label: "Assignment", render: (s: any) => <span className="font-medium" style={{ color: "var(--text)" }}>{s.assignment_name}</span> },
+                  { key: "file", label: "File", render: (s: any) => <span style={{ color: "var(--muted)" }}>{s.file}</span> },
+                  { key: "submitted_at", label: "Submitted", render: (s: any) => <span style={{ color: "var(--muted)" }}>{s.submitted_at?.slice(0, 16).replace("T", " ") ?? "—"}</span> },
+                  { key: "status", label: "Status", render: (s: any) => <StatusPill status={s.status} /> },
+                  {
+                    key: "id", label: "Details", render: (s: any) => {
+                      const evalId = s.evaluation_id || s.evaluation?.id;
+                      return evalId ? (
+                        <button
+                          type="button"
+                          onClick={() => setSelectedEvalId(selectedEvalId === evalId ? null : evalId)}
+                          className="gf-footer-link text-xs font-semibold inline-flex items-center gap-1"
+                        >
+                          {selectedEvalId === evalId ? "Close" : "View Breakdown"} <Icon name="arrowRight" size={12} />
+                        </button>
+                      ) : <span style={{ color: "var(--muted)" }}>—</span>;
+                    },
+                  },
+                ]}
+                rows={subs as any}
+                searchKey="assignment_name"
+                emptyTitle="No submissions match your search."
+              />
             </div>
           )}
         </section>
@@ -267,7 +311,8 @@ export default function StudentPortal({ embedded = false }: { embedded?: boolean
           <PerformanceDashboard token={token ?? ""} />
         </section>
 
-        {/* Detailed Breakdown Modal / Card */}        {selectedEvalId && selectedEvalQuery.data && (
+        {/* Detailed Breakdown Modal / Card */}
+        {selectedEvalId && selectedEvalQuery.data && (
           <section className="bg-white border-2 border-blue-200 rounded-2xl p-6 shadow-sm space-y-4">
             <div className="flex justify-between items-start border-b pb-3">
               <div>
@@ -281,13 +326,27 @@ export default function StudentPortal({ embedded = false }: { embedded?: boolean
                   </span>
                 </p>
               </div>
-              <div className="text-right">
-                <span className="text-xs text-gray-400">Final Score</span>
-                <div className="text-2xl font-bold text-blue-600">
-                  {selectedEvalQuery.data.final_score !== null
-                    ? `${selectedEvalQuery.data.final_score}%`
-                    : "—"}
-                </div>
+              <div className="text-right flex flex-col items-end gap-1.5">
+                <span className="relative inline-flex items-center justify-center" role="img" aria-label={`Final score ${selectedEvalQuery.data.final_score ?? "—"} percent`}>
+                  <svg width="72" height="72" viewBox="0 0 72 72" aria-hidden="true">
+                    <circle cx="36" cy="36" r="30" fill="none" stroke="var(--border)" strokeWidth="7" />
+                    <circle
+                      cx="36" cy="36" r="30" fill="none"
+                      stroke="var(--brand)" strokeWidth="7" strokeLinecap="round"
+                      strokeDasharray={2 * Math.PI * 30}
+                      strokeDashoffset={2 * Math.PI * 30 * (1 - ((selectedEvalQuery.data.final_score ?? 0) / 100))}
+                      transform="rotate(-90 36 36)"
+                      style={{ transition: "stroke-dashoffset .6s ease" }}
+                    />
+                  </svg>
+                  <span className="absolute text-sm font-bold" style={{ color: "var(--brand)" }}>
+                    {selectedEvalQuery.data.final_score !== null ? `${Math.round(selectedEvalQuery.data.final_score)}` : "—"}
+                  </span>
+                </span>
+                <span className="text-[10px] font-bold uppercase tracking-wide" style={{ color: "var(--muted)" }}>Final score</span>
+                {(selectedEvalQuery.data.reviews ?? []).length > 0
+                  ? <StatusPill status="published" label="Human reviewed" />
+                  : <StatusPill status="done" label="AI evaluated" />}
               </div>
             </div>
 
@@ -323,6 +382,7 @@ export default function StudentPortal({ embedded = false }: { embedded?: boolean
                         {awarded} / {crit.max_score} pts
                       </span>
                     </div>
+                    <ProgressBar value={crit.max_score ? (Number(awarded) / Number(crit.max_score)) * 100 : 0} />
                     {crit.description && (
                       <p className="text-gray-500 italic">{crit.description}</p>
                     )}
@@ -342,6 +402,7 @@ export default function StudentPortal({ embedded = false }: { embedded?: boolean
             </div>
           </section>
         )}
+        {toast.node}
       </main>
     </div>
   );

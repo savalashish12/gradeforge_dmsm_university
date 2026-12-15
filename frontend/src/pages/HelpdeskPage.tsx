@@ -2,6 +2,8 @@ import { useState, type FormEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { API_BASE, api } from "../lib/api";
+import { ChartCard, FileDropzone, KpiCard, PageHeader, SegmentedControl, Switch } from "../components/ui";
+import { Icon } from "../lib/icons";
 
 const inputCls = "border rounded-lg px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white w-full";
 const btnCls = "px-3 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-semibold disabled:opacity-50";
@@ -175,50 +177,41 @@ export default function HelpdeskPage({ token }: { token: string }) {
 
   return (
     <div className="space-y-5">
-      <div>
-        <h1 className="text-xl font-bold text-gray-900">Helpdesk</h1>
-        <p className="text-xs text-gray-500 mt-1">
-          Need help? Raise a ticket below — or write to <span className="font-semibold">helpdesk@dmsm.edu</span>. Tickets are routed by category to HOD / admin / T&P.
-        </p>
-      </div>
+      <PageHeader
+        title="Helpdesk"
+        subtitle="Need help? Raise a ticket below — or write to helpdesk@dmsm.edu. Tickets are routed by category to HOD / admin / T&P."
+        actions={<span className="inline-flex items-center gap-1.5 text-xs" style={{ color: "var(--muted)" }}><Icon name="helpdesk" size={15} /> Support</span>}
+      />
       {msg && <p className="text-xs text-gray-700 bg-gray-100 border rounded-xl px-3 py-2">{msg}</p>}
 
       {isStaff && stats && (
         <section className="space-y-3">
           <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-            {([
-              ["Open tickets", stats.open_total],
-              ["SLA breaches", stats.sla_breaches],
-              ["Avg first response (h)", stats.avg_first_response_hours],
-              ["Avg resolution (h)", stats.avg_resolution_hours],
-            ] as const).map(([l, v]) => (
-              <div key={l} className="bg-white border rounded-2xl p-4 shadow-xs">
-                <div className="text-[11px] text-gray-400">{l}</div>
-                <div className="text-xl font-bold text-gray-900">{v}</div>
-              </div>
-            ))}
+            <KpiCard label="Open tickets" value={stats.open_total} icon={<Icon name="helpdesk" size={18} />} />
+            <KpiCard label="SLA breaches" value={stats.sla_breaches} icon={<Icon name="alerts" size={18} />} />
+            <KpiCard label="Avg first response (h)" value={stats.avg_first_response_hours} icon={<Icon name="pending" size={18} />} />
+            <KpiCard label="Avg resolution (h)" value={stats.avg_resolution_hours} icon={<Icon name="ok" size={18} />} />
           </div>
           <div className="grid md:grid-cols-2 gap-4">
             {([
               ["Open by category", stats.open_by_category ?? {}],
               ["Tickets by status", stats.by_status ?? {}],
             ] as const).map(([title, obj]) => (
-              <div key={title} className="bg-white border rounded-2xl p-4 shadow-xs">
-                <h3 className="text-sm font-semibold text-gray-800 mb-2">{title}</h3>
-                {Object.keys(obj).length === 0 ? <p className="text-xs text-gray-400">No data yet.</p> : (
+              <ChartCard key={title} title={title}>
+                {Object.keys(obj).length === 0 ? <p className="text-xs" style={{ color: "var(--muted)" }}>No data yet.</p> : (
                   <div className="h-44">
                     <ResponsiveContainer width="100%" height="100%">
                       <BarChart data={Object.entries(obj).map(([name, count]) => ({ name, count }))}>
-                        <CartesianGrid strokeDasharray="3 3" />
-                        <XAxis dataKey="name" fontSize={10} interval={0} angle={-18} textAnchor="end" height={44} />
-                        <YAxis fontSize={11} allowDecimals={false} />
+                        <CartesianGrid stroke="var(--border)" strokeDasharray="3 3" />
+                        <XAxis dataKey="name" fontSize={10} interval={0} angle={-18} textAnchor="end" height={44} tick={{ fill: "var(--muted)", fontSize: 10 }} />
+                        <YAxis fontSize={11} allowDecimals={false} tick={{ fill: "var(--muted)", fontSize: 11 }} />
                         <Tooltip />
-                        <Bar dataKey="count" fill="#2563eb" radius={[6, 6, 0, 0]} />
+                        <Bar dataKey="count" fill="var(--brand)" radius={[6, 6, 0, 0]} />
                       </BarChart>
                     </ResponsiveContainer>
                   </div>
                 )}
-              </div>
+              </ChartCard>
             ))}
           </div>
         </section>
@@ -247,10 +240,15 @@ export default function HelpdeskPage({ token }: { token: string }) {
       </form>
 
       <div className="flex items-center gap-2 flex-wrap">
-        <button onClick={() => setView("mine")} className={`px-3 py-1.5 rounded-lg text-xs font-semibold border ${view === "mine" ? "bg-blue-600 text-white border-blue-600" : "bg-white text-gray-600"}`}>My tickets</button>
-        {isStaff && (
-          <button onClick={() => setView("queue")} className={`px-3 py-1.5 rounded-lg text-xs font-semibold border ${view === "queue" ? "bg-blue-600 text-white border-blue-600" : "bg-white text-gray-600"}`}>Staff queue</button>
-        )}
+        <SegmentedControl
+          label="Ticket view"
+          options={[
+            { value: "mine", label: "My tickets" },
+            ...(isStaff ? [{ value: "queue", label: "Staff queue" }] : []),
+          ]}
+          value={view}
+          onChange={(v) => setView(v as "mine" | "queue")}
+        />
         {view === "queue" && (
           <>
             <select value={fStatus} onChange={(e) => setFStatus(e.target.value)} className={selCls}><option value="">All statuses</option>{STATUSES.map((s) => <option key={s}>{s}</option>)}</select>
@@ -318,29 +316,47 @@ export default function HelpdeskPage({ token }: { token: string }) {
                 ))}
               </div>
 
-              <div className="flex gap-2 items-end">
-                <input value={reply} onChange={(e) => setReply(e.target.value)} placeholder="Write a reply…" className={inputCls} onKeyDown={(e) => { if (e.key === "Enter") comment(); }} />
+              <div
+                className="flex gap-2 items-end rounded-xl px-2 py-1.5 transition"
+                style={internal && isStaff ? { background: "color-mix(in srgb, var(--accent) 16%, transparent)", outline: "1px dashed var(--accent)" } : undefined}
+              >
+                <input value={reply} onChange={(e) => setReply(e.target.value)} placeholder={internal && isStaff ? "Internal note (visible to staff only)…" : "Write a reply…"} className={inputCls} onKeyDown={(e) => { if (e.key === "Enter") comment(); }} />
                 {isStaff && (
-                  <label className="text-xs text-gray-600 flex items-center gap-1.5 shrink-0 cursor-pointer pb-2">
-                    <input type="checkbox" checked={internal} onChange={(e) => setInternal(e.target.checked)} className="w-4 h-4 accent-amber-600" /> Internal
-                  </label>
+                  <span className="shrink-0 pb-1.5">
+                    <Switch label="Internal" checked={internal} onChange={setInternal} />
+                    {internal && <span className="block text-[10px] font-bold mt-0.5" style={{ color: "var(--warn)" }}>Staff only</span>}
+                  </span>
                 )}
                 <button onClick={comment} className={btnCls}>Reply</button>
               </div>
 
-              <div className="flex items-center gap-2 flex-wrap border-t pt-3">
-                <label className="px-3 py-1.5 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-lg text-xs font-medium border cursor-pointer">
-                  Attach file
-                  <input type="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/png,image/jpeg" className="hidden" onChange={(e) => attach(e.target.files?.[0] ?? null)} />
-                </label>
+              <div className="border-t pt-3 space-y-3">
+                <FileDropzone onFile={(f) => attach(f)} accept=".pdf,.jpg,.jpeg,.png" maxMB={5} label="Attach a file to this ticket" />
                 {ticket.requester_id === myId && ["resolved", "closed"].includes(ticket.status) && (
-                  <>
-                    <span className="text-xs text-gray-500">Rate:</span>
-                    {[1, 2, 3, 4, 5].map((n) => (
-                      <button key={n} onClick={() => rate(n)} className={`w-7 h-7 rounded-full text-xs font-bold border ${ticket.rating === n ? "bg-amber-400 text-white border-amber-400" : "bg-white text-gray-600"}`}>{n}</button>
-                    ))}
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="text-xs" style={{ color: "var(--muted)" }}>Rate this resolution:</span>
+                    <span className="flex gap-1" role="radiogroup" aria-label="Ticket rating">
+                      {[1, 2, 3, 4, 5].map((n) => (
+                        <button
+                          key={n}
+                          type="button"
+                          role="radio"
+                          aria-checked={ticket.rating === n}
+                          aria-label={`Rate ${n} star${n > 1 ? "s" : ""}`}
+                          onClick={() => rate(n)}
+                          className="w-8 h-8 rounded-full border flex items-center justify-center transition active:scale-90 hover:scale-110"
+                          style={
+                            ticket.rating != null && n <= ticket.rating
+                              ? { background: "var(--accent)", borderColor: "var(--accent)", color: "#111827" }
+                              : { background: "var(--surface)", borderColor: "var(--border)", color: "var(--muted)" }
+                          }
+                        >
+                          <Icon name="star" size={15} />
+                        </button>
+                      ))}
+                    </span>
                     <button onClick={reopen} className="px-3 py-1.5 bg-red-50 hover:bg-red-100 text-red-700 rounded-lg text-xs font-medium border border-red-200 ml-auto">Reopen</button>
-                  </>
+                  </div>
                 )}
               </div>
 

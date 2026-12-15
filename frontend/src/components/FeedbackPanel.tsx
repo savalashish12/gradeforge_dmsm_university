@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { Tag } from "./ui";
+import { Icon } from "../lib/icons";
 
 export type CriterionFeedback = {
   criteria_id: string;
@@ -158,8 +160,9 @@ export const FeedbackPanel: React.FC<FeedbackPanelProps> = ({
                           : "bg-green-50 text-green-700 border border-green-300 hover:bg-green-100"
                       }`}
                     >
-                      ✓ Accept AI ({aiScore} pts)
+                      <span className="inline-flex items-center gap-1"><Icon name="ok" size={13} /> Accept AI ({aiScore} pts)</span>
                     </button>
+                    <Tag>A</Tag>
 
                     <button
                       type="button"
@@ -173,8 +176,9 @@ export const FeedbackPanel: React.FC<FeedbackPanelProps> = ({
                           : "bg-blue-50 text-blue-700 border border-blue-300 hover:bg-blue-100"
                       }`}
                     >
-                      ✎ Edit Score
+                      <span className="inline-flex items-center gap-1"><Icon name="edit" size={13} /> Edit Score</span>
                     </button>
+                    <Tag>E</Tag>
 
                     <button
                       type="button"
@@ -185,7 +189,7 @@ export const FeedbackPanel: React.FC<FeedbackPanelProps> = ({
                           : "bg-red-50 text-red-700 border border-red-300 hover:bg-red-100"
                       }`}
                     >
-                      ✕ Reject
+                      <span className="inline-flex items-center gap-1"><Icon name="xCircle" size={13} /> Reject</span>
                     </button>
                   </div>
 

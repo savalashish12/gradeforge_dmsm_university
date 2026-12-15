@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../lib/api";
 import { useStore } from "../store";
 import NotificationBell from "../components/NotificationBell.tsx";
+import { FilterChips, WingBadge } from "../components/ui";
 import { INSTITUTE_TABS, type InstituteTab } from "../lib/instituteTabs";
 
 const inputCls = "border rounded-lg px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-blue-500";
@@ -163,8 +164,18 @@ function Courses({ token, qc }: { token: string; qc: ReturnType<typeof useQueryC
         <button className={btnCls}>Add programme</button>
       </form>
       <div className="bg-white border rounded-2xl p-4 shadow-xs">
-        <div className="flex items-center justify-between mb-3"><div className="text-xs text-gray-500">Programmes ({shown.length})</div>
-          <Sel label="Filter wing" value={filterWing} onChange={(ev)=>setFilterWing(ev.target.value)}><option value="all">All wings</option><option value="junior">Junior</option><option value="ug">UG</option><option value="pg">PG</option></Sel>
+        <div className="flex items-center justify-between mb-3 flex-wrap gap-2"><div className="text-xs text-gray-500">Programmes ({shown.length})</div>
+          <FilterChips
+            label="Filter by wing"
+            options={[
+              { value: "all", label: "All wings" },
+              { value: "junior", label: "Junior (HSC)" },
+              { value: "ug", label: "UG" },
+              { value: "pg", label: "PG" },
+            ]}
+            values={filterWing === "all" ? [] : [filterWing]}
+            onToggle={(v) => setFilterWing(filterWing === v ? "all" : v)}
+          />
         </div>
         <table className="w-full text-xs">
           <thead><tr className="text-gray-400 border-b"><Th>Programme</Th><Th>Wing</Th><Th>Term</Th><Th>Department</Th><Th>Years</Th><Th className="text-right">Actions</Th></tr></thead>
@@ -181,7 +192,7 @@ function Courses({ token, qc }: { token: string; qc: ReturnType<typeof useQueryC
             ) : (
               <tr key={c.id} className="border-b last:border-0 hover:bg-gray-50/80">
                 <Td className="font-medium text-gray-900">{c.name} <span className="text-gray-400">{c.code ? `(${c.code})` : ""}</span></Td>
-                <Td><span className={`px-2 py-0.5 rounded-full text-[10px] font-semibold ${c.wing==="junior"?"bg-amber-100 text-amber-800":c.wing==="pg"?"bg-purple-100 text-purple-800":"bg-green-100 text-green-800"}`}>{c.wing ?? "-"}</span></Td>
+                <Td><WingBadge wing={c.wing} /></Td>
                 <Td className="text-gray-600">{c.term_type ?? "semester"}</Td>
                 <Td className="text-gray-500">{c.department_name ?? "-"}</Td>
                 <Td className="text-gray-500">{c.duration_years ?? "-"}</Td>

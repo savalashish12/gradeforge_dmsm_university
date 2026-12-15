@@ -13,6 +13,7 @@ import ServicesPage from "./ServicesPage";
 import HelpdeskPage from "./HelpdeskPage";
 import { SecurityAuditPage, StructurePage, SystemHealthPage } from "./AdminPages";
 import ApprovalsPage from "./ApprovalsPage";
+import AdminMessages from "./AdminMessages";
 import { useUrlTab } from "../lib/useUrlTab";
 
 function HealthCard({ token }: { token: string }) {
@@ -59,11 +60,14 @@ export default function AdminDashboard() {
   const pendingCount: number = (pendingQ.data ?? []).length;
   const queueCount: number = (queueQ.data ?? []).length;
   const ticketsQ = useQuery({ queryKey: ["/helpdesk/stats", t], queryFn: () => api("/helpdesk/stats", t), enabled: !!t });
+  const messagesQ = useQuery({ queryKey: ["/admin/contact-messages", t], queryFn: () => api("/admin/contact-messages", t), enabled: !!t });
+  const newMessages = (((messagesQ.data ?? []) as any[]).filter((m) => m.status === "new").length) || undefined;
   const isInstituteTab = (INSTITUTE_TABS as { key: string }[]).some((x) => x.key === tab);
   const nav = [
     { key: "overview", label: "Overview", group: "Main" },
     { key: "users", label: "Users", group: "Main" },
     { key: "approvals", label: "Approvals", badge: pendingCount || undefined, group: "Main" },
+    { key: "messages", label: "Messages", badge: newMessages, group: "Main" },
     { key: "structure", label: "University Structure", group: "Main" },
     { key: "analytics", label: "Institute Analytics", group: "Main" },
     { key: "alerts", label: "Alerts", group: "Main" },
@@ -89,6 +93,7 @@ export default function AdminDashboard() {
       )}
       {isInstituteTab && <InstituteContent tab={tab as InstituteTab} />}
       {tab === "approvals" && <ApprovalsPage token={t} />}
+      {tab === "messages" && <AdminMessages token={t} />}
       {tab === "users" && <UserManagement token={t} />}
       {tab === "alerts" && <AlertsPage token={t} />}
       {tab === "services" && <ServicesPage token={t} />}

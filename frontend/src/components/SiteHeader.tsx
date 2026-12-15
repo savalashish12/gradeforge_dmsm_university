@@ -106,7 +106,7 @@ export default function SiteHeader({
   );
 
   return (
-    <header>
+    <header className="gf-print-hide">
       {/* Top bar */}
       <div style={{ background: "var(--surface)", borderBottom: "1px solid var(--border)", color: "var(--muted)" }}>
         <div

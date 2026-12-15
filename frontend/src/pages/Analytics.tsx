@@ -131,14 +131,14 @@ export default function Analytics() {
           <div className="h-64">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={data?.score_distribution ?? []} margin={{ top: 10, right: 10, left: -20, bottom: 20 }}>
-                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f0f0f0" />
+                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--border)" />
                 <XAxis dataKey="range" tick={{ fontSize: 11 }} />
                 <YAxis allowDecimals={false} tick={{ fontSize: 11 }} />
                 <Tooltip
                   contentStyle={{ fontSize: 12, borderRadius: 8, borderColor: "#e5e7eb" }}
                   formatter={(val: any) => [`${val} submissions`, "Count"]}
                 />
-                <Bar dataKey="count" fill="#3b82f6" radius={[4, 4, 0, 0]} />
+                <Bar dataKey="count" fill="var(--brand)" radius={[4, 4, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </div>
@@ -161,7 +161,7 @@ export default function Analytics() {
           <div className="h-64">
             <ResponsiveContainer width="100%" height="100%">
               <LineChart data={data?.consistency_over_time ?? []} margin={{ top: 10, right: 10, left: -20, bottom: 20 }}>
-                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f0f0f0" />
+                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--border)" />
                 <XAxis dataKey="cycle" tick={{ fontSize: 11 }} />
                 <YAxis domain={[0, 12]} tick={{ fontSize: 11 }} />
                 <Tooltip contentStyle={{ fontSize: 12, borderRadius: 8, borderColor: "#e5e7eb" }} />
@@ -169,9 +169,9 @@ export default function Analytics() {
                 <Line
                   type="monotone"
                   dataKey="avgDelta"
-                  stroke="#2563eb"
+                  stroke="var(--brand)"
                   strokeWidth={2.5}
-                  dot={{ r: 4, fill: "#2563eb" }}
+                  dot={{ r: 4, fill: "var(--brand)" }}
                 />
               </LineChart>
             </ResponsiveContainer>

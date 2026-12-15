@@ -1101,16 +1101,17 @@ export function FileDropzone({
 }
 
 export function OtpInput({
-  value, onChange, length = 6, label = "One-time code",
+  value, onChange, length = 6, label = "One-time code", numeric = true,
 }: {
-  value: string; onChange: (v: string) => void; length?: number; label?: string;
+  value: string; onChange: (v: string) => void; length?: number; label?: string; numeric?: boolean;
 }) {
   const refs = useRef<(HTMLInputElement | null)[]>([]);
   const chars = Array.from({ length }, (_, i) => value[i] ?? "");
+  const clean = (s: string) => (numeric ? s.replace(/\D/g, "") : s.replace(/[^A-Za-z0-9]/g, "").toUpperCase());
 
   const setChar = (i: number, ch: string) => {
     const next = [...chars];
-    next[i] = ch.replace(/\D/g, "").slice(-1);
+    next[i] = clean(ch).slice(-1);
     onChange(next.join("").trim());
     if (ch && i < length - 1) refs.current[i + 1]?.focus();
   };
@@ -1134,7 +1135,7 @@ export function OtpInput({
           }}
           onPaste={(e) => {
             e.preventDefault();
-            const text = e.clipboardData.getData("text").replace(/\D/g, "").slice(0, length);
+            const text = clean(e.clipboardData.getData("text")).slice(0, length);
             if (text) {
               onChange(text);
               refs.current[Math.min(text.length, length - 1)]?.focus();

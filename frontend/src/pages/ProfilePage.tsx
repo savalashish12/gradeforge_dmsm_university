@@ -2,6 +2,9 @@ import { useState, type FormEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../lib/api";
 import { useStore } from "../store";
+import { OtpInput, PasswordMeter, Switch } from "../components/ui";
+import ThemeToggle from "../components/ThemeToggle";
+import LanguageSwitcher from "../components/LanguageSwitcher";
 
 const inputCls =
   "w-full border border-gray-200 rounded-xl px-3.5 py-2.5 text-sm bg-gray-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition";
@@ -47,7 +50,7 @@ export default function ProfilePage({ token }: { token: string }) {
   const [draft, setDraft] = useState<Record<string, boolean> | null>(null);
 
   // ---- Danger tab state
-  const [confirmDel, setConfirmDel] = useState(false);
+  const [confirmText, setConfirmText] = useState("");
 
   const displayName = name ?? me.data?.name ?? "";
   const avatar = avatarPreview ?? me.data?.avatar_url ?? null;
@@ -161,7 +164,7 @@ export default function ProfilePage({ token }: { token: string }) {
   }
 
   async function deleteAccount() {
-    if (!confirmDel) return;
+    if (confirmText !== "DELETE") return;
     try {
       await api("/auth/me", token, { method: "DELETE" });
       logout();
@@ -198,7 +201,7 @@ export default function ProfilePage({ token }: { token: string }) {
               boxShadow: tab === t ? "0 1px 4px rgba(15,23,42,0.12)" : "none",
             }}
           >
-            {t}
+            {t === "Notifications" ? "Preferences" : t}
           </button>
         ))}
       </div>
@@ -239,6 +242,7 @@ export default function ProfilePage({ token }: { token: string }) {
             <h2 className="text-sm font-bold">Change password</h2>
             <input className={inputCls} type="password" placeholder="Current password" autoComplete="current-password" value={cur} onChange={(e) => setCur(e.target.value)} />
             <input className={inputCls} type="password" placeholder="New password (8+ chars, letters + numbers)" autoComplete="new-password" value={nw} onChange={(e) => setNw(e.target.value)} />
+            <PasswordMeter password={nw} />
             <input className={inputCls} type="password" placeholder="Confirm new password" autoComplete="new-password" value={nw2} onChange={(e) => setNw2(e.target.value)} />
             <button type="submit" className="gf-btn-primary">Update password</button>
           </form>
@@ -260,8 +264,8 @@ export default function ProfilePage({ token }: { token: string }) {
                 <code style={{ fontFamily: "monospace", background: "#fff", border: "1px solid #e5e7eb", borderRadius: "0.5rem", padding: "0.5rem 0.7rem", wordBreak: "break-all" }}>{twofaSecret}</code>
                 <p className="text-gray-400" style={{ wordBreak: "break-all" }}>URI: {twofaUri}</p>
                 <p className="text-gray-600">2. Enter the current 6-digit code:</p>
-                <div className="gf-row" style={{ gap: "0.5rem" }}>
-                  <input className={inputCls} placeholder="123456" inputMode="numeric" maxLength={6} value={twofaCode} onChange={(e) => setTwofaCode(e.target.value)} style={{ maxWidth: 160 }} />
+                <div className="gf-row" style={{ gap: "0.5rem", alignItems: "flex-start" }}>
+                  <OtpInput value={twofaCode} onChange={setTwofaCode} label="Two-factor code" />
                   <button onClick={verify2fa} className="gf-btn-primary">Verify & enable</button>
                 </div>
               </div>
@@ -281,20 +285,21 @@ export default function ProfilePage({ token }: { token: string }) {
 
       {tab === "Notifications" && (
         <div className="bg-white border rounded-2xl p-5 mt-4" style={{ display: "flex", flexDirection: "column", gap: "0.6rem" }}>
+          <div className="flex flex-wrap items-center gap-4 pb-3 border-b" style={{ borderColor: "#e5e7eb" }}>
+            <span className="text-xs font-semibold text-gray-500">Language</span>
+            <LanguageSwitcher />
+            <span className="text-xs font-semibold text-gray-500 ml-2">Theme</span>
+            <ThemeToggle />
+          </div>
+          <h2 className="text-sm font-bold mt-2">Notification preferences</h2>
           {prefs.isLoading && <p className="text-sm text-gray-400">Loading preferences…</p>}
           {PREF_ROWS.map((r) => (
-            <label key={r.k} className="gf-row" style={{ gap: "0.75rem", background: "#f8fafc", borderRadius: "0.8rem", padding: "0.8rem 1rem", cursor: "pointer", justifyContent: "space-between" }}>
+            <div key={r.k} className="gf-row" style={{ gap: "0.75rem", background: "#f8fafc", borderRadius: "0.8rem", padding: "0.8rem 1rem", justifyContent: "space-between" }}>
               <span>
-                <span className="text-sm font-semibold block">{r.t}</span>
                 <span className="text-xs text-gray-500">{r.s}</span>
               </span>
-              <input
-                type="checkbox"
-                checked={current[r.k] ?? true}
-                onChange={(e) => setDraft({ ...current, [r.k]: e.target.checked })}
-                className="w-5 h-5 accent-blue-600"
-              />
-            </label>
+              <Switch label={r.t} checked={current[r.k] ?? true} onChange={(v) => setDraft({ ...current, [r.k]: v })} />
+            </div>
           ))}
           {err && <p className="text-xs text-red-600" style={{ background: "#fef2f2", border: "1px solid #fecaca", borderRadius: "0.8rem", padding: "0.65rem 0.85rem" }}>{err}</p>}
           {msg && <p className="text-xs font-semibold" style={{ color: "#15803d" }}>{msg}</p>}
@@ -311,16 +316,25 @@ export default function ProfilePage({ token }: { token: string }) {
             This deactivates your account immediately: login stops working and sessions are invalidated.
             Your academic records stay in your institution's audit trail (soft delete).
           </p>
-          <label className="gf-row text-xs text-gray-700" style={{ gap: "0.6rem", cursor: "pointer" }}>
-            <input type="checkbox" checked={confirmDel} onChange={(e) => setConfirmDel(e.target.checked)} className="w-4 h-4 accent-red-600" />
-            I understand — deactivate my account
+          <label className="block text-xs text-gray-700 font-medium" htmlFor="gf-delete-confirm">
+            Type <strong>DELETE</strong> to confirm
+            <input
+              id="gf-delete-confirm"
+              className={inputCls}
+              style={{ marginTop: "0.4rem", maxWidth: 260 }}
+              value={confirmText}
+              onChange={(e) => setConfirmText(e.target.value)}
+              placeholder="DELETE"
+              autoComplete="off"
+              aria-invalid={Boolean(confirmText && confirmText !== "DELETE")}
+            />
           </label>
           {err && <p className="text-xs text-red-600" style={{ background: "#fef2f2", border: "1px solid #fecaca", borderRadius: "0.8rem", padding: "0.65rem 0.85rem" }}>{err}</p>}
           <button
             onClick={deleteAccount}
-            disabled={!confirmDel}
-            className="text-sm font-semibold"
-            style={{ background: confirmDel ? "#dc2626" : "#f3f4f6", color: confirmDel ? "#fff" : "#9ca3af", borderRadius: "0.8rem", padding: "0.7rem 1rem" }}
+            disabled={confirmText !== "DELETE"}
+            className="text-sm font-semibold disabled:opacity-50"
+            style={{ background: confirmText === "DELETE" ? "#dc2626" : "#f3f4f6", color: confirmText === "DELETE" ? "#fff" : "#9ca3af", borderRadius: "0.8rem", padding: "0.7rem 1rem" }}
           >
             Delete my account
           </button>

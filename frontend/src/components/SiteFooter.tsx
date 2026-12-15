@@ -81,7 +81,7 @@ export default function SiteFooter({
 
   return (
     <>
-      <footer style={{ background: "var(--surface)", borderTop: "1px solid var(--border)", color: "var(--text)" }}>
+      <footer className="gf-print-hide" style={{ background: "var(--surface)", borderTop: "1px solid var(--border)", color: "var(--text)" }}>
         <div className="gf-container" style={{ paddingBlock: "3rem 1.5rem" }}>
           <div className="grid gap-10 lg:grid-cols-12 md:grid-cols-3 sm:grid-cols-2">
             {/* Brand */}
@@ -145,7 +145,7 @@ export default function SiteFooter({
               <button type="button" className={linkCls} onClick={() => goLegal("terms")}>Terms</button>
               <button type="button" className={linkCls} onClick={() => goLegal("privacy")}>Privacy</button>
               <button type="button" className={linkCls} onClick={() => goLegal("cookies")}>Cookies</button>
-              <button type="button" className={linkCls} onClick={() => navigate("/help")}>Credits</button>
+              <button type="button" className={linkCls} onClick={() => goLegal("credits")}>Credits</button>
             </nav>
           </div>
 
@@ -240,7 +240,7 @@ export default function SiteFooter({
               <span aria-hidden="true">|</span>
               <button type="button" className="gf-footer-link" onClick={() => goLegal("cookies")}>Cookies</button>
               <span aria-hidden="true">|</span>
-              <button type="button" className="gf-footer-link" onClick={() => navigate("/help")}>Credits</button>
+              <button type="button" className="gf-footer-link" onClick={() => goLegal("credits")}>Credits</button>
             </span>
           </div>
         </div>

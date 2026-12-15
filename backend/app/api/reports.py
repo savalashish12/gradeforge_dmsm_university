@@ -317,12 +317,24 @@ def public_catalog(db: Session = Depends(get_db)):
         return {"university": {"name": "DMSM University"}, "departments": [], "programmes": []}
     departments = db.query(Department).filter_by(institution_id=inst.id).order_by(Department.name).all()
     courses = db.query(Course).filter_by(institution_id=inst.id).order_by(Course.name).all()
+    # UI-1 (Academics): per-programme subject counts for the public cards.
+    from sqlalchemy import func
+
+    counts = {
+        cid: n
+        for cid, n in db.query(Semester.course_id, func.count(Subject.id))
+        .join(Subject, Subject.semester_id == Semester.id)
+        .filter(Semester.course_id.in_([c.id for c in courses]))
+        .group_by(Semester.course_id)
+        .all()
+    } if courses else {}
     return {
         "university": {"name": inst.name},
         "departments": [{"id": d.id, "name": d.name, "code": d.code} for d in departments],
         "programmes": [
             {"id": c.id, "name": c.name, "code": c.code, "wing": c.wing,
-             "term_type": c.term_type, "department_id": c.department_id}
+             "term_type": c.term_type, "department_id": c.department_id,
+             "duration_years": c.duration_years, "subject_count": counts.get(c.id, 0)}
             for c in courses
         ],
     }

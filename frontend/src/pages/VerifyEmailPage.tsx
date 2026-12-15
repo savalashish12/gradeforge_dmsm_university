@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { api } from "../lib/api";
-import { LogoLockup } from "../components/Logo";
+import StaticShell from "../components/StaticShell";
+import { AlertBanner, Spinner } from "../components/ui";
+import { Icon } from "../lib/icons";
 
 /**
  * Two modes:
@@ -24,7 +27,9 @@ export default function VerifyEmailPage({
   );
   const [devToken, setDevToken] = useState<string | null>(null);
   const [already, setAlready] = useState(false);
+  const [maskedEmail, setMaskedEmail] = useState("");
   const [error, setError] = useState("");
+  const navigate = useNavigate();
   const [cooldown, setCooldown] = useState(0);
   const ran = useRef(false);
 
@@ -49,6 +54,20 @@ export default function VerifyEmailPage({
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initialToken]);
+
+  // Masked email for the inbox-mode hint (signed-in flow only).
+  useEffect(() => {
+    if (!authToken) return;
+    let live = true;
+    api("/auth/me", authToken)
+      .then((me) => {
+        if (!live || !me?.email) return;
+        const [local, domain] = String(me.email).split("@");
+        setMaskedEmail(`${local.slice(0, 1)}***@${domain ?? ""}`);
+      })
+      .catch(() => {});
+    return () => { live = false; };
+  }, [authToken]);
 
   useEffect(() => {
     if (cooldown <= 0) return;
@@ -81,16 +100,18 @@ export default function VerifyEmailPage({
   }
 
   return (
-    <div className="min-h-screen" style={{ display: "flex", flexDirection: "column", background: "#faf8ff", paddingBlock: "2rem" }}>
-      <div style={{ width: "100%", maxWidth: 460, marginInline: "auto", paddingInline: "clamp(1rem, 4vw, 2rem)" }}>
-        <button onClick={onBack} aria-label="Back" style={{ marginBottom: "1.5rem" }}>
-          <LogoLockup size={34} />
-        </button>
-
-        <main className="gf-card" style={{ padding: "2rem", boxShadow: "0 20px 50px rgba(15,23,42,0.08)", textAlign: "center" }}>
+    <StaticShell
+      onHome={() => navigate("/")}
+      onSignIn={onBack}
+      onHelp={() => navigate("/help")}
+      onLegal={(d) => navigate(`/legal/${d}`)}
+      breadcrumbs={[{ label: "Home", onClick: () => navigate("/") }, { label: "Verify email" }]}
+    >
+      <div className="gf-container" style={{ maxWidth: 460, paddingBlock: "3rem" }}>
+        <main className="gf-card gf-fade-in" style={{ padding: "2rem", textAlign: "center" }}>
           {phase === "verifying" && (
             <>
-              <span style={{ fontSize: 44 }}>✉️</span>
+              <span className="flex justify-center" role="status" aria-label="Verifying"><Spinner size={34} /></span>
               <h1 className="text-xl font-bold mt-3">Verifying your email…</h1>
               <p className="text-sm text-gray-500 mt-1">One moment while we confirm your link.</p>
             </>
@@ -98,7 +119,7 @@ export default function VerifyEmailPage({
 
           {phase === "ok" && (
             <>
-              <span style={{ fontSize: 48 }}>✓</span>
+              <span className="inline-flex w-16 h-16 rounded-full items-center justify-center" style={{ background: "color-mix(in srgb, var(--ok) 14%, transparent)", color: "var(--ok)" }} aria-hidden="true"><Icon name="ok" size={30} /></span>
               <h1 className="text-xl font-bold mt-3">Email verified</h1>
               <p className="text-sm text-gray-500 mt-1">Your address is confirmed. Taking you back…</p>
             </>
@@ -106,9 +127,9 @@ export default function VerifyEmailPage({
 
           {phase === "fail" && (
             <>
-              <span style={{ fontSize: 44 }}>⚠️</span>
-              <h1 className="text-xl font-bold mt-3">Link didn't work</h1>
-              <p className="text-sm text-red-600 mt-2">{error}</p>
+              <span className="inline-flex w-16 h-16 rounded-full items-center justify-center" style={{ background: "color-mix(in srgb, var(--warn) 16%, transparent)", color: "var(--warn)" }} aria-hidden="true"><Icon name="triangleAlert" size={28} /></span>
+              <h1 className="text-xl font-bold mt-3">Link didn&apos;t work</h1>
+              <div className="mt-3 text-left"><AlertBanner tone="error" title="We could not verify this link" message={error} /></div>
               {authToken ? (
                 <button onClick={send} className="gf-btn-primary mt-4" style={{ width: "100%" }}>
                   Send a fresh link →
@@ -123,10 +144,12 @@ export default function VerifyEmailPage({
 
           {(phase === "idle" || phase === "sending" || phase === "sent") && (
             <>
-              <span style={{ fontSize: 44 }}>📬</span>
+              <span className="inline-flex w-16 h-16 rounded-full items-center justify-center" style={{ background: "var(--brand-50)", color: "var(--brand)" }} aria-hidden="true"><Icon name="mail" size={28} /></span>
               <h1 className="text-xl font-bold mt-3">Check your inbox</h1>
-              <p className="text-sm text-gray-500 mt-1 mb-5" style={{ lineHeight: 1.6 }}>
-                We sent a verification link to your email. It expires in 24 hours.
+              <p className="text-sm mt-1 mb-5" style={{ lineHeight: 1.6, color: "var(--muted)" }}>
+                {maskedEmail
+                  ? <>We sent a verification link to <strong style={{ color: "var(--text)" }}>{maskedEmail}</strong>. It expires in 24 hours.</>
+                  : "We sent a verification link to your email. It expires in 24 hours."}
                 {already ? "" : " Can't find it? Resend below."}
               </p>
               {already && (
@@ -145,9 +168,9 @@ export default function VerifyEmailPage({
                 </button>
               )}
               {error && (
-                <p className="text-xs text-red-600 mt-3" style={{ background: "#fef2f2", border: "1px solid #fecaca", borderRadius: "0.8rem", padding: "0.65rem 0.85rem" }}>
-                  {error}
-                </p>
+                <div className="mt-3 text-left">
+                  <AlertBanner tone="error" title="Something went wrong" message={error} />
+                </div>
               )}
               {devToken && (
                 <div className="mt-4 p-3 text-[11px]" style={{ background: "#fef3c7", border: "1px solid #fde68a", borderRadius: "0.6rem", color: "#92400e", fontFamily: "monospace", wordBreak: "break-all" }}>
@@ -182,15 +205,13 @@ export default function VerifyEmailPage({
             </>
           )}
 
-          <p className="text-sm text-gray-500 text-center mt-5">
-            <button className="text-sm font-semibold text-blue-600 hover:underline" onClick={onBack}>
+          <p className="text-sm text-center mt-5">
+            <button className="text-sm font-semibold hover:underline" style={{ color: "var(--brand)" }} onClick={onBack}>
               ← Back
             </button>
           </p>
         </main>
-
-        <p className="text-xs text-gray-400 mt-5 text-center">Authorized users only · Unauthorized access is logged.</p>
       </div>
-    </div>
+    </StaticShell>
   );
 }

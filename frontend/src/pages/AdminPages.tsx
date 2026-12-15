@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "../lib/api";
-import { DataTable, EmptyState, Skeleton, StatCard, WingBadge } from "../components/ui";
+import { DataTable, EmptyState, Skeleton, Spinner, StatCard, StatusPill, WingBadge } from "../components/ui";
 
 function useList(token: string, path: string) {
   return useQuery({
@@ -44,7 +44,7 @@ export function StructurePage({ token }: { token: string }) {
         {departments.map((dep: any) => (
           <details key={dep.id} open className="bg-white border rounded-xl p-4 shadow-xs">
             <summary className="font-semibold text-gray-900 cursor-pointer">
-              {dep.name} <span className="text-gray-400 font-normal text-xs">{dep.code ?? ""}</span>
+              {dep.name} <span className="text-gray-400 font-normal text-xs">{dep.code ?? ""} · {courses.filter((c: any) => c.department_id === dep.id).length} programme(s)</span>
             </summary>
             <div className="mt-3 space-y-3 pl-3 border-l-2 border-gray-100">
               {courses.filter((c: any) => c.department_id === dep.id).length === 0 && (
@@ -53,7 +53,7 @@ export function StructurePage({ token }: { token: string }) {
               {courses.filter((c: any) => c.department_id === dep.id).map((c: any) => (
                 <details key={c.id} open className="pl-2">
                   <summary className="font-medium text-gray-800 cursor-pointer flex items-center gap-2">
-                    {c.name} <WingBadge wing={c.wing} /> <span className="text-gray-400 font-normal text-[11px]">{c.term_type}</span>
+                    {c.name} <WingBadge wing={c.wing} /> <span className="text-gray-400 font-normal text-[11px]">{c.term_type} · {semesters.filter((s: any) => s.course_id === c.id).length} term(s)</span>
                   </summary>
                   <div className="mt-2 space-y-2 pl-3 border-l-2 border-gray-100">
                     {semesters.filter((s: any) => s.course_id === c.id).length === 0 && (
@@ -62,8 +62,8 @@ export function StructurePage({ token }: { token: string }) {
                     {semesters.filter((s: any) => s.course_id === c.id).map((s: any) => (
                       <div key={s.id} className="text-xs">
                         <span className="font-semibold text-gray-700">{s.name}</span>
-                        <span className="text-gray-400"> · Divisions: {(bySemester.get(s.id) ?? []).map((d: any) => d.name).join(", ") || "—"}</span>
-                        <span className="block text-gray-500 mt-0.5">Subjects: {(subsBySem.get(s.id) ?? []).map((x: any) => x.name).join(", ") || "—"}</span>
+                        <span className="text-gray-400"> · Divisions ({(bySemester.get(s.id) ?? []).length}): {(bySemester.get(s.id) ?? []).map((d: any) => d.name).join(", ") || "—"}</span>
+                        <span className="block text-gray-500 mt-0.5">Subjects ({(subsBySem.get(s.id) ?? []).length}): {(subsBySem.get(s.id) ?? []).map((x: any) => x.name).join(", ") || "—"}</span>
                       </div>
                     ))}
                   </div>
@@ -74,6 +74,50 @@ export function StructurePage({ token }: { token: string }) {
         ))}
       </div>
     </div>
+  );
+}
+
+function SecurityChecks({ auditCount, auditLoading, onRun }: { token: string; auditCount: number; auditLoading: boolean; onRun: () => void }) {
+  const healthQ = useQuery({ queryKey: ["health"], queryFn: () => api("/health") });
+  const catalogQ = useQuery({ queryKey: ["public-catalog"], queryFn: () => api("/public/catalog") });
+  const [running, setRunning] = useState(false);
+
+  const checks = [
+    { label: "API reachable", state: healthQ.isLoading ? "pending" : healthQ.data ? "pass" : "fail" },
+    { label: "Database responding", state: healthQ.isLoading ? "pending" : healthQ.data?.db === "ok" ? "pass" : "fail" },
+    { label: "Audit log recording", state: auditLoading ? "pending" : auditCount > 0 ? "pass" : "pending", hint: auditCount === 0 && !auditLoading ? "No events recorded yet" : undefined },
+    { label: "Public catalogue reachable", state: catalogQ.isLoading ? "pending" : catalogQ.data ? "pass" : "fail" },
+  ] as const;
+
+  async function runAudit() {
+    setRunning(true);
+    await Promise.all([healthQ.refetch(), catalogQ.refetch(), onRun()]);
+    setRunning(false);
+  }
+
+  return (
+    <section className="gf-card p-4" aria-label="Security checks">
+      <div className="flex items-center justify-between gap-2 flex-wrap mb-3">
+        <h2 className="text-sm font-bold" style={{ color: "var(--text)" }}>Security checks</h2>
+        <button type="button" className="gf-btn-primary text-xs" style={{ padding: ".45rem .8rem" }} onClick={runAudit} disabled={running}>
+          {running ? <Spinner size={13} /> : null} {running ? "Running…" : "Run audit"}
+        </button>
+      </div>
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        {checks.map((c) => (
+          <div key={c.label} className="rounded-xl border p-3" style={{ borderColor: "var(--border)" }}>
+            <p className="text-xs font-semibold" style={{ color: "var(--text)" }}>{c.label}</p>
+            <p className="mt-1.5">
+              <StatusPill
+                status={c.state === "pass" ? "published" : c.state === "fail" ? "failed" : "processing"}
+                label={c.state === "pass" ? "Pass" : c.state === "fail" ? "Fail" : "Checking"}
+              />
+            </p>
+            {"hint" in c && c.hint && <p className="text-[10px] mt-1" style={{ color: "var(--muted)" }}>{c.hint}</p>}
+          </div>
+        ))}
+      </div>
+    </section>
   );
 }
 
@@ -97,7 +141,7 @@ export function SecurityAuditPage({ token }: { token: string }) {
     target_id: r.target_id ?? "—",
     created_at: String(r.created_at ?? "").slice(0, 19).replace("T", " "),
   }));
-  const actions = ["user_approve", "user_reject", "user_activate", "user_deactivate", "marks_publish", "document_revoke", "attendance_manual", "service_approve_hod", "service_issue", "service_reject", "guardian_email_update"];
+  const actions = ["user_approve", "user_reject", "user_activate", "user_deactivate", "user_role_change", "marks_publish", "evaluation_publish", "document_revoke", "attendance_manual", "service_approve_hod", "service_issue", "service_reject", "guardian_email_update"];
 
   return (
     <div className="space-y-4">
@@ -105,6 +149,8 @@ export function SecurityAuditPage({ token }: { token: string }) {
         <h1 className="text-xl font-bold text-gray-900">Security Audit</h1>
         <p className="text-xs text-gray-500 mt-1">Approvals, deactivations, result publishing, revokes and manual attendance — who did what, when.</p>
       </div>
+      <SecurityChecks token={token} auditCount={rows.length} auditLoading={q.isLoading} onRun={() => { q.refetch(); }} />
+
       <div className="flex gap-3 flex-wrap items-end">
         <label className="text-[11px] text-gray-500 font-medium flex flex-col gap-1">
           <span>Action</span>

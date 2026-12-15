@@ -139,7 +139,7 @@ function Shell() {
     <Suspense fallback={<LoadingScreen />}>
       <Routes>
         <Route path="/" element={<RootRoute />} />
-        <Route path="/academics" element={<AcademicsPage {...pub} onNavigate={(p) => navigate(p === "how" ? "/how-it-works" : `/${p}`)} />} />
+        <Route path="/academics/*" element={<AcademicsPage {...pub} onNavigate={(p) => navigate(p === "how" ? "/how-it-works" : `/${p}`)} />} />
         <Route path="/features" element={<FeaturesPage {...pub} onNavigate={(p) => navigate(p === "how" ? "/how-it-works" : `/${p}`)} />} />
         <Route path="/how-it-works" element={<HowItWorksPage {...pub} onNavigate={(p) => navigate(p === "how" ? "/how-it-works" : `/${p}`)} />} />
         <Route path="/contact" element={<ContactPage {...pub} onNavigate={(p) => navigate(p === "how" ? "/how-it-works" : `/${p}`)} />} />
@@ -188,7 +188,7 @@ function Shell() {
         <Route path="/verify/:code" element={<DocVerifyRoute onHome={() => navigate("/")} />} />
         <Route path="/legal" element={<Navigate to="/legal/terms" replace />} />
         <Route path="/legal/:doc" element={<LegalRoute {...pub} />} />
-        <Route path="/help" element={<HelpPage {...pub} />} />
+        <Route path="/help/*" element={<HelpPage {...pub} />} />
         <Route path="/maintenance" element={<MaintenancePage {...pub} />} />
         <Route
           path="/student/*"
@@ -244,7 +244,7 @@ function Shell() {
 function LegalRoute({ onHome, onSignIn, onHelp }: ReturnType<typeof usePublicNav>) {
   const { doc } = useParams();
   const navigate = useNavigate();
-  const valid: LegalDoc[] = ["terms", "privacy", "cookies"];
+  const valid: LegalDoc[] = ["terms", "privacy", "cookies", "credits"];
   const current = (valid.includes(doc as LegalDoc) ? doc : "terms") as LegalDoc;
   return (
     <LegalPage

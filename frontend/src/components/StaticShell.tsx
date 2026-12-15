@@ -4,7 +4,7 @@ import SiteHeader from "./SiteHeader";
 import SiteFooter from "./SiteFooter";
 import { Breadcrumbs } from "./ui";
 
-export type LegalDoc = "terms" | "privacy" | "cookies";
+export type LegalDoc = "terms" | "privacy" | "cookies" | "credits";
 
 /**
  * UI-1 public shell: new SiteHeader (top bar + glass nav) on top, new
@@ -40,7 +40,7 @@ export default function StaticShell({
       <SiteHeader apiOnline={!!health.data} onSignIn={onSignIn} onRegister={onRegister} onHome={onHome} />
 
       {breadcrumbs && breadcrumbs.length > 0 && (
-        <div className="gf-container pt-4">
+        <div className="gf-container pt-4 gf-print-hide">
           <Breadcrumbs items={breadcrumbs} />
         </div>
       )}

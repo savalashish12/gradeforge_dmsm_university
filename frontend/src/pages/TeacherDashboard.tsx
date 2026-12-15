@@ -8,7 +8,7 @@ import { api } from "../lib/api";
 import { useStore } from "../store";
 import RubricBuilder from "../components/RubricBuilder";
 import { StatusBadge } from "../components/StatusBadge";
-import { DataTable, StatCard, type StatTone } from "../components/ui";
+import { Avatar, DataTable, StatCard, StatusPill, type StatTone } from "../components/ui";
 import EvalView from "./EvalView";
 import Analytics from "./Analytics";
 import AttendanceManager from "./AttendanceManager.tsx";
@@ -89,6 +89,20 @@ function TeacherOverview({ token, onNav }: { token: string; onNav: (t: "review" 
     queryFn: () => api("/notifications", token ?? ""),
     enabled: !!token,
   });
+  const me = useQuery({
+    queryKey: ["me", token],
+    queryFn: () => api("/auth/me", token ?? ""),
+    enabled: !!token,
+  });
+  const myOwn = useQuery({
+    queryKey: ["/attendance/my-own", token],
+    queryFn: () => api("/attendance/my-own", token ?? ""),
+    enabled: !!token,
+  });
+  const myOwnRows: any[] = myOwn.data ?? [];
+  const myOwnPct = myOwnRows.length
+    ? Math.round((myOwnRows.filter((r) => String(r.status).toUpperCase() === "PRESENT").length / myOwnRows.length) * 100)
+    : null;
 
   const subjects = new Set(((pairs.data ?? []) as any[]).map((p: any) => p.subject_id)).size;
   const cards: { label: string; value: React.ReactNode; go: () => void; tone: StatTone; hint: string }[] = [
@@ -106,6 +120,30 @@ function TeacherOverview({ token, onNav }: { token: string; onNav: (t: "review" 
       >
         <h1 className="text-xl font-bold">Overview</h1>
         <p className="text-xs text-indigo-100/85 mt-1">Reviews waiting, students to support, and your classes at a glance.</p>
+      </div>
+      <div className="grid md:grid-cols-2 gap-3">
+        <section className="gf-card p-4 flex items-center gap-3" aria-label="My profile">
+          <Avatar name={me.data?.name ?? me.data?.email ?? "Teacher"} size={44} />
+          <div className="flex-1 min-w-0">
+            <p className="text-sm font-semibold truncate">{me.data?.name ?? "…"}</p>
+            <p className="text-xs truncate" style={{ color: "var(--muted)" }}>
+              {me.data?.department_name ?? "Instructor"} · {me.data?.email ?? ""}
+            </p>
+            <p className="text-[11px] mt-0.5" style={{ color: "var(--muted)" }}>{subjects} subject{subjects === 1 ? "" : "s"} assigned</p>
+          </div>
+        </section>
+        <section className="gf-card p-4 flex items-center gap-3" aria-label="My own attendance">
+          <span className="inline-flex w-11 h-11 rounded-xl items-center justify-center shrink-0" style={{ background: "var(--brand-50)", color: "var(--brand)" }} aria-hidden="true">
+            <Icon name="attendance" size={20} />
+          </span>
+          <div className="flex-1 min-w-0">
+            <p className="text-sm font-semibold">My attendance</p>
+            <p className="text-xs" style={{ color: "var(--muted)" }}>
+              {myOwnPct === null ? "No sessions marked yet" : `${myOwnPct}% present (${myOwnRows.length} sessions)`}
+            </p>
+          </div>
+          {myOwnPct !== null && <StatusPill status={myOwnPct >= 75 ? "published" : "flagged"} label={myOwnPct >= 75 ? "On track" : "Below 75%"} />}
+        </section>
       </div>
       <div className="grid grid-cols-2 gap-3">
         {cards.map((c) => (

@@ -1,6 +1,8 @@
 import { useState, type FormEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { API_BASE, api } from "../lib/api";
+import { ConfirmDialog, Drawer, FileDropzone, Tabs } from "../components/ui";
+import { Icon } from "../lib/icons";
 
 const inputCls = "border rounded-lg px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white w-full";
 const btnCls = "px-3 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-semibold disabled:opacity-50";
@@ -71,6 +73,9 @@ function StudentServices({ token }: { token: string }) {
   const [docType, setDocType] = useState("id_proof");
   const [msg, setMsg] = useState("");
   const [selected, setSelected] = useState<any>(null);
+  const [tab, setTab] = useState("new");
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [cancelTarget, setCancelTarget] = useState<any | null>(null);
 
   const typesQ = useQuery({ queryKey: ["/services/types", token], queryFn: () => api("/services/types", token ?? ""), enabled: !!token });
   const reqsQ = useQuery({ queryKey: ["/services/requests", token], queryFn: () => api("/services/requests", token ?? ""), enabled: !!token });
@@ -118,6 +123,7 @@ function StudentServices({ token }: { token: string }) {
     try {
       const d = await api(`/services/requests/${id}`, token ?? "");
       setSelected(d);
+      setDrawerOpen(true);
     } catch (err) { setMsg(err instanceof Error ? err.message : "Load failed"); }
   }
 
@@ -127,13 +133,25 @@ function StudentServices({ token }: { token: string }) {
         <h1 className="text-xl font-bold text-gray-900">Services</h1>
         <p className="text-xs text-gray-500 mt-1">Bonafide, NOC and certificates — tracked with HOD → admin approval.</p>
       </div>
-      {msg && <p className="text-xs text-gray-700 bg-gray-100 border rounded-xl px-3 py-2">{msg}</p>}
+      {msg && <p className="text-xs text-gray-700 bg-gray-100 border rounded-xl px-3 py-2" role="status">{msg}</p>}
 
+      <Tabs
+        tabs={[
+          { key: "new", label: "New request" },
+          { key: "requests", label: "My requests" },
+          { key: "docs", label: "My documents" },
+        ]}
+        active={tab}
+        onChange={setTab}
+      />
+
+      {tab === "new" && (
+      <>
       <section className="grid md:grid-cols-3 gap-3">
         {types.length === 0 ? <p className="text-xs text-gray-400">No services available right now.</p> : types.map((t: any) => (
-          <button key={t.id} onClick={() => setTypeId(t.id)} className={`text-left bg-white border-2 rounded-2xl p-4 shadow-xs ${typeId === t.id ? "border-blue-500" : "border-gray-200"}`}>
-            <div className="font-semibold text-gray-900">{t.name}</div>
-            <div className="text-[11px] text-gray-500 mt-1">{t.requires_hod ? "HOD → Admin approval" : "Admin approval"} · SLA {t.sla_days} day(s)</div>
+          <button key={t.id} onClick={() => setTypeId(t.id)} className={`gf-card is-interactive text-left p-4 ${typeId === t.id ? "" : ""}`} style={typeId === t.id ? { borderColor: "var(--brand)", boxShadow: "var(--ring)" } : undefined}>
+            <div className="font-semibold flex items-center gap-2" style={{ color: "var(--text)" }}><Icon name="services" size={16} /> {t.name}</div>
+            <div className="text-[11px] mt-1" style={{ color: "var(--muted)" }}>{t.requires_hod ? "HOD → Admin approval" : "Admin approval"} · SLA {t.sla_days} day(s)</div>
           </button>
         ))}
       </section>
@@ -143,7 +161,10 @@ function StudentServices({ token }: { token: string }) {
         <textarea value={purpose} onChange={(e) => setPurpose(e.target.value)} rows={3} placeholder="Purpose (e.g. Bonafide certificate for internship application)" className={inputCls} />
         <button disabled={!typeId} className={`${btnCls} disabled:opacity-40`}>Submit request</button>
       </form>
+      </>
+      )}
 
+      {tab === "requests" && (
       <section className="bg-white border rounded-2xl p-4 shadow-xs">
         <h2 className="text-sm font-semibold text-gray-800 mb-3">My requests</h2>
         {requests.length === 0 ? <p className="text-xs text-gray-400">No requests yet.</p> : (
@@ -161,21 +182,53 @@ function StudentServices({ token }: { token: string }) {
                     <button onClick={() => downloadPdf(token, r.id).catch((e) => setMsg(e.message))} className="px-3 py-1.5 bg-green-600 hover:bg-green-700 text-white rounded-lg text-xs font-semibold">Download PDF</button>
                   )}
                   {r.status === "submitted" && (
-                    <button onClick={() => cancel(r.id)} className="px-3 py-1.5 bg-red-50 hover:bg-red-100 text-red-700 rounded-lg text-xs font-medium border border-red-200">Cancel</button>
+                    <button onClick={() => setCancelTarget(r)} className="px-3 py-1.5 bg-red-50 hover:bg-red-100 text-red-700 rounded-lg text-xs font-medium border border-red-200">Cancel</button>
                   )}
                 </div>
               </div>
             ))}
           </div>
         )}
+      </section>
+      )}
+
+      <Drawer open={drawerOpen && !!selected} title={selected?.type_name ?? "Request detail"} onClose={() => setDrawerOpen(false)}>
         {selected && (
-          <div className="mt-4 border-t pt-3">
-            <h3 className="text-xs font-semibold text-gray-800 mb-2">{selected.type_name} — timeline</h3>
-            <Timeline events={selected.events ?? []} />
+          <div className="space-y-4">
+            <Stepper r={selected} />
+            {selected.purpose && <p className="text-sm" style={{ color: "var(--muted)" }}>{selected.purpose}</p>}
+            <div>
+              <h3 className="text-xs font-semibold uppercase tracking-wide mb-2" style={{ color: "var(--muted)" }}>Timeline</h3>
+              <Timeline events={selected.events ?? []} />
+            </div>
+            {selected.issued_document_id && (
+              <button
+                type="button"
+                className="gf-btn-primary text-xs"
+                onClick={() => downloadPdf(token, selected.id).catch((e) => setMsg(e.message))}
+              >
+                Download PDF
+              </button>
+            )}
           </div>
         )}
-      </section>
+      </Drawer>
 
+      <ConfirmDialog
+        open={!!cancelTarget}
+        title="Cancel this request?"
+        message={cancelTarget ? `“${cancelTarget.type_name}” will be cancelled and cannot be reopened.` : ""}
+        confirmLabel="Cancel request"
+        danger
+        onCancel={() => setCancelTarget(null)}
+        onConfirm={() => {
+          const id = cancelTarget?.id;
+          setCancelTarget(null);
+          if (id) cancel(id);
+        }}
+      />
+
+      {tab === "docs" && (
       <section className="bg-white border rounded-2xl p-4 shadow-xs space-y-3">
         <h2 className="text-sm font-semibold text-gray-800">My documents</h2>
         <div className="flex gap-2 items-end flex-wrap">
@@ -184,10 +237,7 @@ function StudentServices({ token }: { token: string }) {
               <option value="id_proof">ID proof</option><option value="marksheet">Marksheet</option><option value="caste">Caste certificate</option><option value="other">Other</option>
             </select>
           </label>
-          <label className="px-3 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-lg text-xs font-medium border cursor-pointer">
-            Upload PDF/JPG/PNG (≤5 MB)
-            <input type="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/png,image/jpeg" className="hidden" onChange={(e) => uploadDoc(e.target.files?.[0] ?? null)} />
-          </label>
+          <FileDropzone onFile={(f) => uploadDoc(f)} accept=".pdf,.jpg,.jpeg,.png" maxMB={5} label="Upload PDF/JPG/PNG document" />
         </div>
         {documents.length === 0 ? <p className="text-xs text-gray-400">No documents uploaded yet.</p> : (
           <ul className="space-y-1.5 text-xs">
@@ -204,6 +254,7 @@ function StudentServices({ token }: { token: string }) {
           </ul>
         )}
       </section>
+      )}
     </div>
   );
 }

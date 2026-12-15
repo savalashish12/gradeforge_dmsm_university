@@ -1,6 +1,9 @@
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "../lib/api";
 import { downloadProgressReport } from "../lib/reportDownload";
+import { EmptyState, ErrorState, ProgressBar, Skeleton, Spinner, Tabs, useToast } from "../components/ui";
+import { Icon } from "../lib/icons";
 
 type CompRow = {
   component_id: string;
@@ -33,6 +36,9 @@ function wingLabel(w?: string | null) {
 }
 
 export default function MarksView({ token }: { token: string }) {
+  const toast = useToast();
+  const [tab, setTab] = useState<"current" | "transcript">("current");
+  const [downloading, setDownloading] = useState(false);
   const mine = useQuery({
     queryKey: ["/marks/mine", token],
     queryFn: () => api("/marks/mine", token ?? ""),
@@ -52,6 +58,7 @@ export default function MarksView({ token }: { token: string }) {
   });
   const tData: any = transcript.data;
   const backlogs: any[] = tData?.backlogs ?? [];
+  const latestTerm: any = tData?.terms?.length ? tData.terms[tData.terms.length - 1] : null;
 
   const subjects: SubjectView[] = mine.data?.subjects ?? [];
   const overall: number = mine.data?.overall_pct ?? 0;
@@ -69,27 +76,66 @@ export default function MarksView({ token }: { token: string }) {
           </p>
         </div>
         <div className="text-right">
-          <div className="text-[11px] text-gray-400">Overall{scheme ? ` ? ${scheme}` : ""}</div>
-          <div className="text-2xl font-bold text-gray-900">{overall}%</div>
-          <span className={`text-[11px] font-bold px-2 py-0.5 rounded-full border ${gradeCls(overallGrade)}`}>
-            {overallGrade}
-          </span>
+          {overallWing === "junior" ? (
+            <>
+              <div className="text-[11px] text-gray-400">Overall{scheme ? ` · ${scheme}` : ""}</div>
+              <div className="text-2xl font-bold text-gray-900">{overall}%</div>
+              <span className={`text-[11px] font-bold px-2 py-0.5 rounded-full border ${gradeCls(overallGrade)}`}>
+                {overallGrade}
+              </span>
+            </>
+          ) : (
+            <>
+              <div className="text-[11px] text-gray-400">Latest SGPA{scheme ? ` · ${scheme}` : ""}</div>
+              <div className="text-2xl font-bold text-gray-900">
+                {latestTerm?.sgpa !== null && latestTerm?.sgpa !== undefined ? latestTerm.sgpa : `${overall}%`}
+              </div>
+              <div className="flex gap-1.5 justify-end mt-1 flex-wrap">
+                {tData?.cgpa !== null && tData?.cgpa !== undefined && (
+                  <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-green-100 text-green-800 border border-green-200">CGPA {tData.cgpa}</span>
+                )}
+                <span className={`text-[11px] font-bold px-2 py-0.5 rounded-full border ${gradeCls(overallGrade)}`}>
+                  {overallGrade}
+                </span>
+                {backlogs.length > 0 && (
+                  <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-red-100 text-red-700 border border-red-200">
+                    {backlogs.length} backlog{backlogs.length === 1 ? "" : "s"}
+                  </span>
+                )}
+              </div>
+            </>
+          )}
           <div className="mt-2">
             <button
-              disabled={!me.data?.id}
+              disabled={!me.data?.id || downloading}
               onClick={async () => {
-                try { await downloadProgressReport(token ?? "", me.data.id); }
-                catch (e) { window.alert(e instanceof Error ? e.message : "Download failed"); }
+                setDownloading(true);
+                try {
+                  await downloadProgressReport(token ?? "", me.data.id);
+                  toast.show("Progress report downloaded.", "success");
+                } catch (e) {
+                  toast.show(e instanceof Error ? e.message : "Download failed", "error");
+                } finally {
+                  setDownloading(false);
+                }
               }}
-              className="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-semibold disabled:opacity-40"
+              className="gf-btn-primary text-xs disabled:opacity-40"
+              style={{ padding: ".5rem .9rem" }}
             >
-              Download progress report (PDF)
+              {downloading ? <Spinner size={14} /> : <Icon name="download" size={14} />}
+              {downloading ? "Preparing PDF…" : "Download progress report (PDF)"}
             </button>
           </div>
         </div>
       </section>
 
-      {tData && (tData.terms?.length > 0 || backlogs.length > 0) && (
+      <Tabs
+        tabs={[{ key: "current", label: "Current term" }, { key: "transcript", label: "Transcript" }]}
+        active={tab}
+        onChange={(k) => setTab(k as "current" | "transcript")}
+      />
+
+      {tab === "transcript" && tData && (tData.terms?.length > 0 || backlogs.length > 0) && (
         <section className="bg-white border rounded-2xl p-5 shadow-xs space-y-3">
           <div className="flex items-center gap-2 flex-wrap">
             <h3 className="font-semibold text-gray-900">Transcript</h3>
@@ -125,8 +171,12 @@ export default function MarksView({ token }: { token: string }) {
         </section>
       )}
 
-      {subjects.length === 0 ? (
-        <p className="text-gray-500 text-xs">No marks published yet — check back after your teacher enters them.</p>
+      {tab === "current" && (mine.isLoading ? (
+        <div className="grid md:grid-cols-2 gap-4"><Skeleton variant="card" /><Skeleton variant="card" /></div>
+      ) : mine.isError ? (
+        <ErrorState title="Could not load your marks" message="Check your connection and try again." onRetry={() => { mine.refetch(); transcript.refetch(); }} />
+      ) : subjects.length === 0 ? (
+        <EmptyState title="No marks published yet" hint="Component marks will appear here after your teacher enters them." icon={<Icon name="marks" size={34} />} />
       ) : (
         subjects.map((s) => (
           <section key={s.subject_id} className="bg-white border rounded-2xl p-5 shadow-xs">
@@ -140,6 +190,13 @@ export default function MarksView({ token }: { token: string }) {
                 <span className={`font-bold px-2 py-0.5 rounded-full border ${gradeCls(s.grade)}`}>{s.grade}</span>
               </div>
             </div>
+            {s.components.length > 0 && s.components.every((c) => c.obtained === null) ? (
+              <p className="flex items-center gap-1.5 text-[11px] font-semibold mb-3" style={{ color: "var(--muted)" }}>
+                <Icon name="security" size={13} /> Not published yet — marks appear here once your teacher publishes this subject.
+              </p>
+            ) : (
+              <div className="mb-3"><ProgressBar value={s.pct} /></div>
+            )}
             {s.components.length === 0 ? (
               <p className="text-[11px] text-gray-400">No components set up for this subject yet.</p>
             ) : (
@@ -167,8 +224,8 @@ export default function MarksView({ token }: { token: string }) {
               </table>
             )}
           </section>
-        ))
-      )}
+        ))))}
+      {toast.node}
     </div>
   );
 }

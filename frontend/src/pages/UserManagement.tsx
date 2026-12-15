@@ -1,6 +1,11 @@
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../lib/api";
+import {
+  Avatar, ConfirmDialog, DataTable, FilterChips, Modal, PageHeader, SearchInput,
+  Skeleton, StatusPill, Switch, useToast,
+} from "../components/ui";
+import { Icon } from "../lib/icons";
 
 type U = {
   id: string;
@@ -11,20 +16,31 @@ type U = {
   approval_status?: string;
   guardian_email?: string | null;
   email_verified: boolean;
+  department_id?: string | null;
   created_at: string | null;
 };
 
 const ROLES = ["", "student", "instructor", "hod", "admin"];
+const ROLE_LABEL: Record<string, string> = {
+  student: "Student",
+  instructor: "Teacher",
+  hod: "HOD",
+  admin: "Admin",
+  tp_officer: "T&P Officer",
+};
 
 export default function UserManagement({ token }: { token: string }) {
   const queryClient = useQueryClient();
+  const toast = useToast();
   const [role, setRole] = useState("");
   const [q, setQ] = useState("");
   const [appliedQ, setAppliedQ] = useState("");
   const [showInactive, setShowInactive] = useState(false);
   const [showPending, setShowPending] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
-  const [msg, setMsg] = useState("");
+  const [confirmToggle, setConfirmToggle] = useState<U | null>(null);
+  const [guardianTarget, setGuardianTarget] = useState<U | null>(null);
+  const [guardianValue, setGuardianValue] = useState("");
 
   const params = new URLSearchParams();
   if (role) params.set("role", role);
@@ -37,36 +53,42 @@ export default function UserManagement({ token }: { token: string }) {
     queryFn: () => api(`/users?${params.toString()}`, token ?? ""),
     enabled: !!token,
   });
+  const deptsQ = useQuery({
+    queryKey: ["/institute/departments", token],
+    queryFn: () => api("/institute/departments", token ?? ""),
+    enabled: !!token,
+  });
   const users: U[] = usersQ.data ?? [];
+  const deptName = (id?: string | null) =>
+    ((deptsQ.data ?? []) as any[]).find((d) => d.id === id)?.name ?? "—";
 
-  async function setGuardian(u: U) {
-    const val = window.prompt("Guardian email for early-warning alerts (empty to clear):", u.guardian_email ?? "");
-    if (val === null) return;
-    setMsg("");
+  async function submitGuardian() {
+    if (!guardianTarget) return;
     try {
-      await api(`/users/${u.id}/guardian-email`, token, {
+      await api(`/users/${guardianTarget.id}/guardian-email`, token, {
         method: "PATCH",
-        body: JSON.stringify({ guardian_email: val.trim() || null }),
+        body: JSON.stringify({ guardian_email: guardianValue.trim() || null }),
       });
-      setMsg(`Guardian email updated for ${u.name} ✓`);
+      toast.show(`Guardian email updated for ${guardianTarget.name}.`, "success");
+      setGuardianTarget(null);
       queryClient.invalidateQueries({ predicate: (qq) => String(qq.queryKey[0]).startsWith("/users?") });
     } catch (err) {
-      setMsg(err instanceof Error ? err.message : "Update failed");
+      toast.show(err instanceof Error ? err.message : "Update failed", "error");
     }
   }
 
   async function review(u: U, approvalStatus: "approved" | "rejected") {
     setBusyId(u.id);
-    setMsg("");
     try {
       await api(`/users/${u.id}/approval`, token, {
         method: "PATCH",
         body: JSON.stringify({ approval_status: approvalStatus }),
       });
-      setMsg(`${u.name} ${approvalStatus === "approved" ? "approved ✓" : "rejected"}`);
+      toast.show(`${u.name} ${approvalStatus === "approved" ? "approved" : "rejected"}.`, "success");
       queryClient.invalidateQueries({ predicate: (qq) => String(qq.queryKey[0]).startsWith("/users?") });
+      queryClient.invalidateQueries({ queryKey: ["/users/pending"] });
     } catch (err) {
-      setMsg(err instanceof Error ? err.message : "Update failed");
+      toast.show(err instanceof Error ? err.message : "Update failed", "error");
     } finally {
       setBusyId(null);
     }
@@ -74,137 +96,192 @@ export default function UserManagement({ token }: { token: string }) {
 
   async function toggle(u: U) {
     setBusyId(u.id);
-    setMsg("");
     try {
       await api(`/users/${u.id}/status`, token, {
         method: "PATCH",
         body: JSON.stringify({ is_active: !u.is_active }),
       });
-      setMsg(`${u.name} ${u.is_active ? "deactivated" : "reactivated"} ✓`);
-      queryClient.invalidateQueries({ queryKey: ["/users", token] });
-      // Refetch every cached users query (filters vary the key prefix).
+      toast.show(`${u.name} ${u.is_active ? "deactivated" : "reactivated"}.`, "success");
       queryClient.invalidateQueries({ predicate: (qq) => String(qq.queryKey[0]).startsWith("/users?") });
     } catch (err) {
-      setMsg(err instanceof Error ? err.message : "Update failed");
+      toast.show(err instanceof Error ? err.message : "Update failed", "error");
     } finally {
       setBusyId(null);
     }
   }
 
   return (
-    <div>
-      <h1 className="text-xl font-bold text-gray-900">User Management</h1>
-      <p className="text-xs text-gray-500 mt-1">Institution-scoped directory. Approve pending Teacher/HOD accounts (activate) or deactivate users. Deactivated accounts cannot log in.</p>
+    <div className="space-y-4">
+      <PageHeader
+        title="User Management"
+        subtitle="Institution-scoped directory. Approve pending Teacher/HOD accounts or deactivate users — deactivated accounts cannot sign in."
+      />
 
-      <div className="bg-white border rounded-2xl p-4 shadow-xs mt-4 flex gap-2 flex-wrap items-end">
-        <label className="text-[11px] text-gray-500 font-medium flex flex-col gap-1">
-          <span>Role</span>
-          <select
-            value={role}
-            onChange={(e) => setRole(e.target.value)}
-            className="border rounded-lg px-3 py-2 text-xs bg-white"
-          >
-            <option value="">All roles</option>
-            {ROLES.filter(Boolean).map((r) => (
-              <option key={r} value={r}>{r}</option>
-            ))}
-          </select>
-        </label>
-        <label className="text-[11px] text-gray-500 font-medium flex flex-col gap-1">
-          <span>Search name / email</span>
-          <input
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-            onKeyDown={(e) => e.key === "Enter" && setAppliedQ(q)}
-            placeholder="e.g. priya"
-            className="border rounded-lg px-3 py-2 text-xs w-48"
+      <section className="gf-card p-4 flex gap-3 flex-wrap items-end" aria-label="User filters">
+        <div className="flex flex-col gap-1.5">
+          <span className="text-[11px] font-medium" style={{ color: "var(--muted)" }}>Role</span>
+          <FilterChips
+            label="Filter by role"
+            options={ROLES.map((r) => ({ value: r, label: r === "" ? "All roles" : ROLE_LABEL[r] ?? r }))}
+            values={role ? [role] : []}
+            onToggle={(v) => setRole(role === v ? "" : v)}
           />
-        </label>
-        <button onClick={() => setAppliedQ(q)} className="px-3 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-semibold">
+        </div>
+        <div onKeyDown={(e) => { if (e.key === "Enter") setAppliedQ(q); }}>
+          <SearchInput value={q} onChange={setQ} placeholder="Search name / email…" label="Search users" />
+        </div>
+        <button type="button" onClick={() => setAppliedQ(q)} className="gf-btn-primary text-xs" style={{ padding: ".5rem .9rem" }}>
           Search
         </button>
-        <label className="text-xs text-gray-600 flex items-center gap-2 cursor-pointer">
-          <input type="checkbox" checked={showPending} onChange={(e) => setShowPending(e.target.checked)} className="w-4 h-4 accent-blue-600" />
-          Pending approvals
-        </label>
-        <label className="text-xs text-gray-600 flex items-center gap-2 ml-auto cursor-pointer">
-          <input type="checkbox" checked={showInactive} onChange={(e) => setShowInactive(e.target.checked)} className="w-4 h-4 accent-blue-600" />
-          Show deactivated
-        </label>
-      </div>
+        <Switch label="Pending approvals" checked={showPending} onChange={setShowPending} />
+        <Switch label="Show deactivated" checked={showInactive} onChange={setShowInactive} />
+      </section>
 
-      {msg && <p className="text-xs text-gray-700 bg-gray-100 border rounded-xl px-3 py-2 mt-3">{msg}</p>}
-
-      <div className="bg-white border rounded-2xl overflow-hidden shadow-xs mt-3">
-        {usersQ.isLoading ? (
-          <p className="text-xs text-gray-400 p-5">Loading users…</p>
-        ) : users.length === 0 ? (
-          <p className="text-xs text-gray-400 p-5">No users match these filters.</p>
-        ) : (
-          <table className="w-full text-xs">
-            <thead>
-              <tr className="text-left text-gray-400 border-b bg-gray-50/50">
-                <th className="p-3">Name</th>
-                <th className="p-3">Email</th>
-                <th className="p-3">Role</th>
-                <th className="p-3">Status</th>
-                <th className="p-3 text-right">Action</th>
-              </tr>
-            </thead>
-            <tbody>
-              {users.map((u) => (
-                <tr key={u.id} className="border-b last:border-0 hover:bg-gray-50/50">
-                  <td className="p-3 font-medium text-gray-900">
-                    {u.name}
-                    {!u.email_verified && (
-                      <span className="ml-1 font-bold px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[10px]">unverified</span>
-                    )}
-                  </td>
-                  <td className="p-3 text-gray-500">{u.email}</td>
-                  <td className="p-3">
-                    <span className="font-semibold px-2 py-0.5 rounded-full bg-blue-100 text-blue-700 text-[11px]">{u.role}</span>
-                  </td>
-                  <td className="p-3">
-                    <span className={`font-semibold text-[11px] ${u.is_active ? "text-green-700" : "text-red-600"}`}>
-                      {u.is_active ? "Active" : "Deactivated"}
-                    </span>
+      {usersQ.isLoading ? (
+        <Skeleton variant="table" lines={5} />
+      ) : (
+        <section className="gf-card p-3" aria-label="Users">
+          <DataTable
+            columns={[
+              {
+                key: "name", label: "Name", render: (u: any) => (
+                  <span className="inline-flex items-center gap-2">
+                    <Avatar name={u.name} size={26} />
+                    <span className="font-medium" style={{ color: "var(--text)" }}>{u.name}</span>
+                    {!u.email_verified && <StatusPill status="flagged" label="unverified" />}
+                  </span>
+                ),
+              },
+              { key: "email", label: "Email", render: (u: any) => <span style={{ color: "var(--muted)" }}>{u.email}</span> },
+              { key: "role", label: "Role", render: (u: any) => <StatusPill status="processing" label={ROLE_LABEL[u.role] ?? u.role} /> },
+              { key: "department_id", label: "Department", render: (u: any) => deptName(u.department_id) },
+              {
+                key: "is_active", label: "Status", render: (u: any) => (
+                  <span>
+                    <StatusPill status={u.is_active ? "published" : "failed"} label={u.is_active ? "Active" : "Deactivated"} />
                     {u.approval_status && u.approval_status !== "approved" && (
-                      <span className="ml-1 font-semibold text-[11px] text-amber-700">· {u.approval_status}</span>
+                      <span className="ml-1 text-[11px] font-semibold" style={{ color: "var(--warn)" }}>· {u.approval_status}</span>
                     )}
                     {u.role === "student" && (
-                      <div className="mt-1 text-[11px] text-gray-500">
+                      <span className="block mt-1 text-[11px]" style={{ color: "var(--muted)" }}>
                         Guardian: {u.guardian_email ?? "—"}{" "}
-                        <button onClick={() => setGuardian(u)} className="text-blue-600 font-semibold hover:underline">edit</button>
-                      </div>
-                    )}
-                  </td>
-                  <td className="p-3 text-right">
-                    {u.approval_status === "pending" ? (
-                      <span className="flex gap-1 justify-end">
-                        <button onClick={() => review(u, "approved")} disabled={busyId === u.id} className="px-2 py-1.5 rounded-lg text-xs font-semibold bg-green-50 hover:bg-green-100 text-green-700 border border-green-200 disabled:opacity-50">Approve</button>
-                        <button onClick={() => review(u, "rejected")} disabled={busyId === u.id} className="px-2 py-1.5 rounded-lg text-xs font-semibold bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 disabled:opacity-50">Reject</button>
+                        <button
+                          type="button"
+                          className="gf-footer-link font-semibold"
+                          onClick={() => { setGuardianTarget(u); setGuardianValue(u.guardian_email ?? ""); }}
+                        >
+                          edit
+                        </button>
                       </span>
+                    )}
+                  </span>
+                ),
+              },
+              {
+                key: "id", label: "Action", render: (u: any) => (
+                  <span className="flex gap-1 justify-end whitespace-nowrap">
+                    {u.approval_status === "pending" ? (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => review(u, "approved")}
+                          disabled={busyId === u.id}
+                          className="px-2.5 py-1.5 rounded-lg text-xs font-semibold text-white disabled:opacity-50 transition hover:brightness-110 active:scale-[0.98]"
+                          style={{ background: "var(--ok)" }}
+                        >
+                          Approve
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => review(u, "rejected")}
+                          disabled={busyId === u.id}
+                          className="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-white border disabled:opacity-50 transition active:scale-[0.98]"
+                          style={{ borderColor: "var(--border)", color: "var(--danger)" }}
+                        >
+                          Reject
+                        </button>
+                      </>
                     ) : (
                       <button
-                        onClick={() => toggle(u)}
+                        type="button"
+                        onClick={() => setConfirmToggle(u)}
                         disabled={busyId === u.id}
-                        className={`px-3 py-1.5 rounded-lg text-xs font-semibold border disabled:opacity-50 ${
+                        className="px-3 py-1.5 rounded-lg text-xs font-semibold border disabled:opacity-50 transition active:scale-[0.98]"
+                        style={
                           u.is_active
-                            ? "bg-red-50 hover:bg-red-100 text-red-700 border-red-200"
-                            : "bg-green-50 hover:bg-green-100 text-green-700 border-green-200"
-                        }`}
+                            ? { background: "color-mix(in srgb, var(--danger) 10%, transparent)", color: "var(--danger)", borderColor: "var(--border)" }
+                            : { background: "color-mix(in srgb, var(--ok) 12%, transparent)", color: "var(--ok)", borderColor: "var(--border)" }
+                        }
                       >
                         {busyId === u.id ? "…" : u.is_active ? "Deactivate" : "Reactivate"}
                       </button>
                     )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-      </div>
-      <p className="text-[11px] text-gray-400 mt-2">{users.length} user{users.length === 1 ? "" : "s"} shown · admins cannot change their own status.</p>
+                  </span>
+                ),
+              },
+            ]}
+            rows={users as any}
+            searchKey="email"
+            emptyTitle="No users match these filters."
+          />
+        </section>
+      )}
+      <p className="text-[11px]" style={{ color: "var(--muted)" }}>
+        {usersQ.isLoading ? "Loading…" : `${users.length} user${users.length === 1 ? "" : "s"} shown`} · admins cannot change their own status.
+      </p>
+
+      <ConfirmDialog
+        open={!!confirmToggle}
+        title={confirmToggle?.is_active ? "Deactivate this user?" : "Reactivate this user?"}
+        message={
+          confirmToggle
+            ? confirmToggle.is_active
+              ? `${confirmToggle.name} will not be able to sign in until reactivated.`
+              : `${confirmToggle.name} will be able to sign in again.`
+            : ""
+        }
+        confirmLabel={confirmToggle?.is_active ? "Deactivate" : "Reactivate"}
+        danger={Boolean(confirmToggle?.is_active)}
+        onCancel={() => setConfirmToggle(null)}
+        onConfirm={() => {
+          const u = confirmToggle;
+          setConfirmToggle(null);
+          if (u) toggle(u);
+        }}
+      />
+
+      <Modal
+        open={!!guardianTarget}
+        title="Guardian email"
+        onClose={() => setGuardianTarget(null)}
+        footer={
+          <>
+            <button type="button" className="gf-btn-ghost" onClick={() => setGuardianTarget(null)}>Cancel</button>
+            <button type="button" className="gf-btn-primary" onClick={submitGuardian}>Save</button>
+          </>
+        }
+      >
+        <p className="mb-3">
+          Early-warning alerts for {guardianTarget?.name} are also addressed here. Leave empty to clear.
+        </p>
+        <label className="block text-xs font-semibold mb-1.5" htmlFor="gf-guardian-email" style={{ color: "var(--text)" }}>
+          Guardian email
+        </label>
+        <input
+          id="gf-guardian-email"
+          type="email"
+          className="gf-input w-full"
+          style={{ padding: ".55rem .75rem" }}
+          value={guardianValue}
+          onChange={(e) => setGuardianValue(e.target.value)}
+          placeholder="guardian@example.com"
+          autoFocus
+        />
+        <p className="text-[11px] mt-2 flex items-center gap-1" style={{ color: "var(--muted)" }}>
+          <Icon name="mail" size={12} /> Sent only when an alert fires for this student.
+        </p>
+      </Modal>
+      {toast.node}
     </div>
   );
 }

@@ -781,6 +781,21 @@ class NewsletterSubscriber(Base):
     created_at: Mapped[datetime] = mapped_column(default=_now)
 
 
+class ContactMessage(Base):
+    """UI-1+: public contact-form submissions (admin triage list)."""
+
+    __tablename__ = "contact_messages"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    name: Mapped[str] = mapped_column(String(200))
+    email: Mapped[str] = mapped_column(String(320), index=True)
+    role: Mapped[str] = mapped_column(String(30), default="Other")
+    subject: Mapped[str] = mapped_column(String(300))
+    message: Mapped[str] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(String(20), default="new", index=True)
+    created_at: Mapped[datetime] = mapped_column(default=_now)
+
+
 class PasswordResetToken(Base):
     """Single-use token for password reset. Expires after use or TTL."""
 

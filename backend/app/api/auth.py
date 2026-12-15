@@ -214,6 +214,7 @@ def list_users(
             "is_active": u.is_active,
             "approval_status": getattr(u, "approval_status", "approved"),
             "guardian_email": getattr(u, "guardian_email", None),
+            "department_id": u.department_id,
             "email_verified": u.email_verified_at is not None,
             "created_at": u.created_at.isoformat() if u.created_at else None,
         }
@@ -273,6 +274,7 @@ def set_user_status(
 
 class UserApprovalIn(BaseModel):
     approval_status: str  # approved | rejected
+    reason: str | None = None  # required by UI when rejecting; stored in audit detail
 
 
 @router.patch("/users/{user_id}/approval", summary="Approve or reject a pending registration")
@@ -295,7 +297,10 @@ def set_user_approval(
     ):
         raise HTTPException(403, "HODs can only review instructors in their own department")
     target.approval_status = body.approval_status
-    write_audit(db, user, "user_approve" if body.approval_status == "approved" else "user_reject", "user", target.id, {"email": target.email})
+    _detail = {"email": target.email}
+    if body.reason:
+        _detail["reason"] = body.reason.strip()[:300]
+    write_audit(db, user, "user_approve" if body.approval_status == "approved" else "user_reject", "user", target.id, _detail)
     db.commit()
     return {"ok": True, "id": target.id, "is_active": target.is_active, "approval_status": target.approval_status}
 

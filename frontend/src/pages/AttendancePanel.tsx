@@ -1,6 +1,8 @@
 import { useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../lib/api";
+import { AlertBanner, DataTable, EmptyState, OtpInput, ProgressBar, StatusPill } from "../components/ui";
+import { Icon } from "../lib/icons";
 
 type TodayRow = {
   id: string;
@@ -39,6 +41,7 @@ function MarkBox({ token, sessionId }: { token: string; sessionId: string }) {
   const qc = useQueryClient();
   const [key, setKey] = useState("");
   const [msg, setMsg] = useState("");
+  const [success, setSuccess] = useState(false);
   const [busy, setBusy] = useState(false);
   const [scanning, setScanning] = useState(false);
   const scannerRef = useRef<any>(null);
@@ -78,6 +81,8 @@ function MarkBox({ token, sessionId }: { token: string; sessionId: string }) {
               method: "POST",
               body: JSON.stringify({ token: decoded.trim(), device_hash: deviceHash }),
             });
+            setSuccess(true);
+            setMsg("Marked present via QR.");
             done();
           } catch (err) {
             setMsg(friendlyErr(err));
@@ -105,41 +110,50 @@ function MarkBox({ token, sessionId }: { token: string; sessionId: string }) {
         body: JSON.stringify({ session_id: sessionId, key: key.trim() }),
       });
       setKey("");
+      setSuccess(true);
+      setMsg("Marked present.");
       qc.invalidateQueries({ queryKey: ["/attendance/today"] });
       qc.invalidateQueries({ queryKey: ["/attendance/my-own"] });
     } catch (err) {
-      setMsg(err instanceof Error ? err.message : "Marking failed");
+      setSuccess(false);
+      setMsg(friendlyErr(err));
     } finally {
       setBusy(false);
     }
   }
 
+  const errLower = msg.toLowerCase();
+  const errTitle = success ? "Marked" : errLower.includes("expired") ? "Key expired" : errLower.includes("already") ? "Already marked" : errLower.includes("invalid") ? "Wrong key" : errLower.includes("camera") ? "Camera unavailable" : "Could not mark attendance";
+
   return (
-    <div>
-      <div className="flex gap-2">
-        <input
-          value={key}
-          onChange={(e) => setKey(e.target.value.toUpperCase())}
-          placeholder="6-char key"
-          maxLength={6}
-          className="flex-1 border rounded-lg px-3 py-1.5 text-xs font-mono uppercase tracking-widest focus:outline-none focus:ring-2 focus:ring-blue-500"
-        />
+    <div className="space-y-2.5">
+      <OtpInput value={key} onChange={(v) => { setKey(v); setSuccess(false); }} length={6} numeric={false} label="Attendance key" />
+      <div className="flex gap-2 flex-wrap">
         <button
+          type="button"
           onClick={mark}
-          disabled={busy}
-          className="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-semibold disabled:opacity-50"
+          disabled={busy || key.replace(/\s/g, "").length !== 6}
+          className="gf-btn-primary nudge text-xs disabled:opacity-50"
         >
-          {busy ? "…" : "Mark present"}
+          <Icon name="keyRound" size={14} /> {busy ? "Marking…" : "Mark present"}
         </button>
         {scanning ? (
-          <button onClick={stopScan} className="px-3 py-1.5 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-lg text-xs font-semibold border">Stop scan</button>
+          <button type="button" onClick={stopScan} className="gf-btn-ghost text-xs">Stop scan</button>
         ) : (
-          <button onClick={startScan} className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-semibold">Scan QR</button>
+          <button type="button" onClick={() => { setSuccess(false); startScan(); }} className="gf-btn-ghost text-xs inline-flex items-center gap-1.5">
+            <Icon name="qrCode" size={15} /> Scan QR
+          </button>
         )}
       </div>
-      {scanning && <div id={readerId} className="mt-2 rounded-xl overflow-hidden" />}
-      <p className="text-[11px] text-gray-400 mt-1">Scan the QR on screen, or type the 6-char key above.</p>
-      {msg && <p className="text-[11px] text-red-600 mt-1">{msg}</p>}
+      {scanning && <div id={readerId} className="rounded-xl overflow-hidden" />}
+      <p className="text-[11px]" style={{ color: "var(--muted)" }}>Scan the QR on screen, or type the 6-character key above.</p>
+      {msg && (
+        <AlertBanner
+          tone={success ? "success" : errLower.includes("camera") ? "warn" : "error"}
+          title={errTitle}
+          message={msg}
+        />
+      )}
     </div>
   );
 }
@@ -166,18 +180,30 @@ export default function AttendancePanel({ token }: { token: string }) {
   const hist: OwnRow[] = own.data ?? [];
   const perSubject: { subject_id: string; subject_name: string; present: number; total: number; pct: number | null }[] =
     (summary.data as any)?.subjects ?? [];
+  const [monthFilter, setMonthFilter] = useState("");
+  const filteredHist = hist.filter((h) => !monthFilter || (h.session_date ?? "").startsWith(monthFilter));
 
   return (
     <div className="space-y-6">
       {perSubject.length > 0 && (
         <section>
           <h2 className="text-lg font-semibold mb-3 text-gray-900">Subject-wise attendance</h2>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid sm:grid-cols-2 gap-3">
             {perSubject.map((s) => (
-              <div key={s.subject_id} className="bg-white border rounded-2xl p-4 shadow-xs text-center">
-                <div className="text-xl font-bold text-gray-900">{s.pct === null ? "—" : `${s.pct}%`}</div>
-                <div className="text-[11px] font-semibold text-gray-700 mt-0.5 truncate">{s.subject_name}</div>
-                <div className="text-[11px] text-gray-400">{s.present}/{s.total} sessions</div>
+              <div key={s.subject_id} className="gf-card is-interactive p-4">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-sm font-semibold truncate" style={{ color: "var(--text)" }}>{s.subject_name}</span>
+                  {s.pct !== null && s.pct < 75 && <StatusPill status="flagged" label="Below 75%" />}
+                </div>
+                <div className="relative mt-3">
+                  <ProgressBar value={s.pct ?? 0} />
+                  <span className="absolute -top-0.5" style={{ left: "75%", width: 2, height: 12, background: "var(--danger)" }} aria-hidden="true" />
+                </div>
+                <div className="flex justify-between text-[11px] mt-1.5" style={{ color: "var(--muted)" }}>
+                  <span>{s.present}/{s.total} sessions</span>
+                  <span className="font-bold" style={{ color: "var(--text)" }}>{s.pct === null ? "—" : `${s.pct}%`}</span>
+                </div>
+                <p className="text-[10px] mt-0.5" style={{ color: "var(--muted)" }}><span style={{ color: "var(--danger)", fontWeight: 700 }}>|</span> 75% required</p>
               </div>
             ))}
           </div>
@@ -197,19 +223,13 @@ export default function AttendancePanel({ token }: { token: string }) {
                     <span className="text-gray-400 text-xs"> · {s.division_name ?? "…"} · {s.session_type}</span>
                   </div>
                   {s.my_status ? (
-                    <span className={`text-[11px] font-semibold px-2 py-0.5 rounded-full border ${
-                      s.my_status === "PRESENT"
-                        ? "bg-green-100 text-green-700 border-green-200"
-                        : "bg-red-100 text-red-700 border-red-200"
-                    }`}>
-                      {s.my_status}
-                    </span>
+                    <StatusPill status={s.my_status} label={s.my_status} />
                   ) : s.is_active ? (
-                    <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-blue-100 text-blue-700 border border-blue-200 animate-pulse">
-                      OPEN
+                    <span className="inline-flex items-center gap-1.5 text-[11px] font-bold px-2 py-0.5 rounded-full border" style={{ background: "color-mix(in srgb, var(--info) 14%, transparent)", color: "var(--info)", borderColor: "var(--border)" }}>
+                      <span className="live-dot" aria-hidden="true" /> OPEN
                     </span>
                   ) : (
-                    <span className="text-[11px] text-gray-400">not started</span>
+                    <span className="text-[11px]" style={{ color: "var(--muted)" }}>not started</span>
                   )}
                 </div>
                 {!s.my_status && s.is_active && <MarkBox token={token} sessionId={s.id} />}
@@ -225,35 +245,34 @@ export default function AttendancePanel({ token }: { token: string }) {
       <section>
         <h2 className="text-lg font-semibold mb-3 text-gray-900">My Record</h2>
         {hist.length === 0 ? (
-          <p className="text-gray-500 text-xs">Nothing marked yet.</p>
+          <EmptyState title="Nothing marked yet" hint="Your marked sessions will appear here." icon={<Icon name="attendance" size={34} />} />
         ) : (
-          <div className="bg-white border rounded-xl overflow-hidden shadow-xs">
-            <table className="w-full text-xs">
-              <thead>
-                <tr className="text-left text-gray-400 border-b bg-gray-50/50">
-                  <th className="p-3">Date</th>
-                  <th className="p-3">Subject</th>
-                  <th className="p-3">Division</th>
-                  <th className="p-3">Type</th>
-                  <th className="p-3">Status</th>
-                </tr>
-              </thead>
-              <tbody>
-                {hist.map((h) => (
-                  <tr key={h.id} className="border-b last:border-0 hover:bg-gray-50/50">
-                    <td className="p-3 text-gray-600">{h.session_date ?? "—"}</td>
-                    <td className="p-3 font-medium text-gray-900">{h.subject_name ?? "—"}</td>
-                    <td className="p-3 text-gray-600">{h.division_name ?? "—"}</td>
-                    <td className="p-3 text-gray-500">{h.session_type ?? "—"}</td>
-                    <td className="p-3">
-                      <span className={`font-semibold ${h.status === "PRESENT" ? "text-green-700" : "text-red-600"}`}>
-                        {h.status}
-                      </span>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+          <div className="space-y-3">
+            <label className="inline-flex flex-col gap-1 text-[11px] font-medium" style={{ color: "var(--muted)" }}>
+              Month
+              <input
+                type="month"
+                aria-label="Filter by month"
+                className="gf-input"
+                style={{ padding: ".45rem .7rem", fontSize: 12 }}
+                value={monthFilter}
+                onChange={(e) => setMonthFilter(e.target.value)}
+              />
+            </label>
+            <div className="gf-card p-3">
+              <DataTable
+                columns={[
+                  { key: "session_date", label: "Date", render: (h: any) => <span style={{ color: "var(--muted)" }}>{h.session_date ?? "—"}</span> },
+                  { key: "subject_name", label: "Subject", render: (h: any) => <span className="font-medium" style={{ color: "var(--text)" }}>{h.subject_name ?? "—"}</span> },
+                  { key: "division_name", label: "Division" },
+                  { key: "session_type", label: "Type" },
+                  { key: "status", label: "Status", render: (h: any) => <StatusPill status={h.status} label={h.status} /> },
+                ]}
+                rows={filteredHist as any}
+                searchKey="subject_name"
+                emptyTitle="No records in this month."
+              />
+            </div>
           </div>
         )}
       </section>

@@ -6,7 +6,10 @@ import { API_BASE, api } from "../lib/api";
 import DashShell from "../components/DashShell";
 import HelpdeskPage from "./HelpdeskPage";
 import { useUrlTab } from "../lib/useUrlTab";
-import { DataTable } from "../components/ui";
+import {
+  Checkbox, Countdown, DataTable, EmptyState, KpiCard, PageHeader, Select, Spinner, StatusPill, useToast,
+} from "../components/ui";
+import { Icon } from "../lib/icons";
 
 const inputCls = "border rounded-lg px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white w-full";
 const btnCls = "px-3 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-semibold disabled:opacity-50";
@@ -290,19 +293,12 @@ function Overview({ token, goDrives }: { token: string; goDrives: () => void }) 
 
   return (
     <div className="space-y-4">
-      <h1 className="text-xl font-bold text-gray-900">Training & Placement Overview</h1>
+      <PageHeader title="Training & Placement Overview" subtitle="Placement health at a glance — drives, packages and applications needing action." />
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-        {[
-          ["Placed %", st ? `${st.placed_percent}%` : "…"],
-          ["Avg package (LPA)", st ? st.average_package_lpa : "…"],
-          ["Highest package (LPA)", st ? st.highest_package_lpa : "…"],
-          ["Applications to review", appQueries.length ? toReview : "…"],
-        ].map(([l, v]) => (
-          <div key={l} className="bg-white border rounded-2xl p-4 shadow-xs">
-            <div className="text-[11px] text-gray-400">{l}</div>
-            <div className="text-xl font-bold text-gray-900">{v}</div>
-          </div>
-        ))}
+        <KpiCard label="Placed %" value={st ? `${st.placed_percent}%` : "…"} icon={<Icon name="placements" size={18} />} />
+        <KpiCard label="Avg package (LPA)" value={st ? st.average_package_lpa : "…"} icon={<Icon name="marks" size={18} />} />
+        <KpiCard label="Highest package (LPA)" value={st ? st.highest_package_lpa : "…"} icon={<Icon name="results" size={18} />} />
+        <KpiCard label="Applications to review" value={appQueries.length ? toReview : "…"} icon={<Icon name="review" size={18} />} />
       </div>
       <section className="bg-white border rounded-2xl p-4 shadow-xs">
         <div className="flex items-center justify-between mb-2">
@@ -312,7 +308,11 @@ function Overview({ token, goDrives }: { token: string; goDrives: () => void }) 
         {upcoming.length === 0 ? <p className="text-xs text-gray-400">No open drives.</p> : upcoming.map((d: any) => (
           <div key={d.id} className="flex justify-between border-b last:border-0 py-1.5 text-xs">
             <span className="font-medium">{d.title} <span className="text-gray-400 font-normal">· {d.company_name}</span></span>
-            <span className="text-gray-500">{d.apply_deadline ? `apply by ${d.apply_deadline}` : ""}</span>
+            <span className="text-gray-500">{d.apply_deadline
+              ? (String(d.apply_deadline).includes("T")
+                ? <>apply within <Countdown to={d.apply_deadline} /></>
+                : `apply by ${d.apply_deadline}`)
+              : ""}</span>
           </div>
         ))}
       </section>
@@ -320,23 +320,160 @@ function Overview({ token, goDrives }: { token: string; goDrives: () => void }) 
   );
 }
 
-function Placements({ token }: { token: string }) {
+function useAllApplications(token: string) {
+  const drivesQ = useQuery({ queryKey: ["/placement/drives", token], queryFn: () => api("/placement/drives", token ?? ""), enabled: !!token });
+  const drives: any[] = drivesQ.data ?? [];
+  const appQueries = useQueries({
+    queries: drives.map((d) => ({
+      queryKey: [`/placement/drives/${d.id}/applications`, token],
+      queryFn: () => api(`/placement/drives/${d.id}/applications`, token ?? ""),
+      enabled: !!token,
+    })),
+  });
+  const all = appQueries.flatMap((q, i) =>
+    ((q.data ?? []) as any[]).map((a) => ({ ...a, drive_title: drives[i]?.title, company_name: drives[i]?.company_name })),
+  );
+  return { drives, all, loading: drivesQ.isLoading || appQueries.some((q) => q.isLoading) };
+}
+
+
+function ApplicationsTab({ token }: { token: string }) {
+  const { all, loading } = useAllApplications(token);
+  return (
+    <div className="space-y-4">
+      <PageHeader title="Applications" subtitle="Every application across all drives, newest pipeline first." />
+      {loading ? (
+        <p className="text-xs text-gray-400"><Spinner size={14} /> Loading applications…</p>
+      ) : (
+        <section className="gf-card p-3" aria-label="All applications">
+          <DataTable
+            columns={[
+              { key: "student_name", label: "Student", render: (a: any) => <span className="font-medium">{a.student_name ?? "—"}</span> },
+              { key: "drive_title", label: "Drive", render: (a: any) => a.drive_title ?? "—" },
+              { key: "company_name", label: "Company", render: (a: any) => a.company_name ?? "—" },
+              { key: "status", label: "Status", render: (a: any) => <StatusPill status={a.status === "selected" || a.status === "offer_accepted" ? "published" : a.status === "rejected" ? "failed" : "processing"} label={String(a.status ?? "").replace(/_/g, " ")} /> },
+              { key: "created_at", label: "Applied", render: (a: any) => String(a.created_at ?? "").slice(0, 10) || "—" },
+            ]}
+            rows={all as any}
+            searchKey="student_name"
+            emptyTitle="No applications yet."
+          />
+        </section>
+      )}
+    </div>
+  );
+}
+
+function PlacementsTab({ token }: { token: string }) {
+  const qc = useQueryClient();
+  const toast = useToast();
+  const { all, loading } = useAllApplications(token);
+  const [appId, setAppId] = useState("");
+  const [pkg, setPkg] = useState("");
+  const [offerDate, setOfferDate] = useState("");
+  const [joined, setJoined] = useState(false);
+  const [busy, setBusy] = useState(false);
+
+  const hasPlacement = (a: any) => Boolean(a.placement || a.placement_id || a.package_lpa != null || a.placement_lpa != null);
+  const placed = all.filter(hasPlacement);
+  const recordable = all.filter((a) => !hasPlacement(a));
+
+  async function record(e: FormEvent) {
+    e.preventDefault();
+    if (!appId || !pkg) return;
+    setBusy(true);
+    try {
+      await api(`/placement/applications/${appId}/placement`, token, {
+        method: "POST",
+        body: JSON.stringify({
+          package_lpa: parseFloat(pkg),
+          offer_date: offerDate || null,
+          joined,
+        }),
+      });
+      toast.show("Placement recorded — student notified.", "success");
+      setAppId(""); setPkg(""); setOfferDate(""); setJoined(false);
+      qc.invalidateQueries({ predicate: (q) => String(q.queryKey[0]).startsWith("/placement/") });
+    } catch (err) {
+      toast.show(err instanceof Error ? err.message : "Could not record placement", "error");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="space-y-4">
+      <PageHeader title="Placements" subtitle="Record offers for selected applications and see who is placed." />
+      <section className="gf-card p-5" aria-label="Record a placement">
+        <h2 className="font-bold flex items-center gap-2"><Icon name="results" size={17} /> Record a placement</h2>
+        <form onSubmit={record} className="grid md:grid-cols-4 gap-3 mt-3 items-end">
+          <Select
+            label="Application"
+            value={appId}
+            onChange={setAppId}
+            options={[
+              { value: "", label: recordable.length === 0 ? "No recordable applications" : "Select application" },
+              ...recordable.map((a) => ({ value: a.id, label: `${a.student_name ?? "Student"} — ${a.drive_title ?? "Drive"} (${String(a.status ?? "").replace(/_/g, " ")})` })),
+            ]}
+          />
+          <label className="text-[11px] font-medium flex flex-col gap-1" style={{ color: "var(--muted)" }}>
+            Package (LPA)
+            <input type="number" step="0.01" min="0" required value={pkg} onChange={(e) => setPkg(e.target.value)} className={inputCls} placeholder="e.g. 6.5" aria-label="Package in LPA" />
+          </label>
+          <label className="text-[11px] font-medium flex flex-col gap-1" style={{ color: "var(--muted)" }}>
+            Offer date
+            <input type="date" value={offerDate} onChange={(e) => setOfferDate(e.target.value)} className={inputCls} aria-label="Offer date" />
+          </label>
+          <div className="flex items-center gap-3">
+            <Checkbox label="Joined" checked={joined} onChange={setJoined} />
+            <button type="submit" disabled={busy || !appId || !pkg} className="gf-btn-primary text-xs disabled:opacity-50" style={{ padding: ".5rem .9rem" }}>
+              {busy ? <Spinner size={14} /> : null} Record offer
+            </button>
+          </div>
+        </form>
+      </section>
+      <section className="gf-card p-3" aria-label="Recorded placements">
+        {loading ? (
+          <p className="text-xs text-gray-400 p-3">Loading placements…</p>
+        ) : placed.length === 0 ? (
+          <EmptyState title="No placements recorded yet" hint="Record an offer above once a candidate is selected." icon={<Icon name="placements" size={32} />} />
+        ) : (
+          <DataTable
+            columns={[
+              { key: "student_name", label: "Student", render: (a: any) => <span className="font-medium">{a.student_name ?? "—"}</span> },
+              { key: "company_name", label: "Company", render: (a: any) => a.company_name ?? "—" },
+              { key: "drive_title", label: "Drive", render: (a: any) => a.drive_title ?? "—" },
+              { key: "package_lpa", label: "Package (LPA)", render: (a: any) => a.package_lpa ?? a.placement?.package_lpa ?? a.placement_lpa ?? "—" },
+              { key: "status", label: "Status", render: () => <StatusPill status="published" label="Placed" /> },
+            ]}
+            rows={placed as any}
+            searchKey="student_name"
+            emptyTitle="No placements yet."
+          />
+        )}
+      </section>
+      {toast.node}
+    </div>
+  );
+}
+
+function StatsTab({ token }: { token: string }) {
   const statsQ = useQuery({ queryKey: ["/placement/stats", token], queryFn: () => api("/placement/stats", token ?? ""), enabled: !!token });
   const st: any = statsQ.data;
   const companyData = Object.entries(st?.company_wise ?? {}).map(([name, count]) => ({ name, count }));
   const programmeData = Object.entries(st?.programme_wise ?? {}).map(([name, count]) => ({ name, count }));
   const chart = (title: string, data: any[]) => (
-    <div className="bg-white border rounded-2xl p-4 shadow-xs">
-      <h3 className="text-sm font-semibold text-gray-800 mb-2">{title}</h3>
-      {data.length === 0 ? <p className="text-xs text-gray-400">No placements yet.</p> : (
+    <div className="gf-card p-4">
+      <h3 className="text-sm font-semibold mb-2">{title}</h3>
+      {data.length === 0 ? <p className="text-xs" style={{ color: "var(--muted)" }}>No placements yet.</p> : (
         <div className="h-56">
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={data}>
-              <CartesianGrid strokeDasharray="3 3" />
-              <XAxis dataKey="name" fontSize={11} />
-              <YAxis fontSize={11} allowDecimals={false} />
+              <CartesianGrid stroke="var(--border)" strokeDasharray="3 3" />
+              <XAxis dataKey="name" fontSize={11} tick={{ fill: "var(--muted)", fontSize: 11 }} />
+              <YAxis fontSize={11} allowDecimals={false} tick={{ fill: "var(--muted)", fontSize: 11 }} />
               <Tooltip />
-              <Bar dataKey="count" fill="#2563eb" radius={[6, 6, 0, 0]} />
+              <Bar dataKey="count" fill="var(--brand)" radius={[6, 6, 0, 0]} />
             </BarChart>
           </ResponsiveContainer>
         </div>
@@ -345,21 +482,24 @@ function Placements({ token }: { token: string }) {
   );
   return (
     <div className="space-y-4">
-      <h1 className="text-xl font-bold text-gray-900">Placements & Stats</h1>
+      <PageHeader title="Placement Statistics" subtitle="Outcomes by company and programme, from recorded placements." />
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+        <KpiCard label="Total placements" value={st?.total_placements ?? "…"} icon={<Icon name="placements" size={18} />} />
+        <KpiCard label="Placed %" value={st?.placed_percent !== undefined && st?.placed_percent !== null ? `${st.placed_percent}%` : "…"} icon={<Icon name="results" size={18} />} />
+        <KpiCard label="Average package (LPA)" value={st?.average_package_lpa ?? "…"} icon={<Icon name="marks" size={18} />} />
+        <KpiCard label="Highest package (LPA)" value={st?.highest_package_lpa ?? "…"} icon={<Icon name="performance" size={18} />} />
+      </div>
       <div className="grid md:grid-cols-2 gap-4">
         {chart("Placements by company", companyData)}
         {chart("Placements by programme", programmeData)}
       </div>
-      <p className="text-xs text-gray-500">
-        Total placements: {st?.total_placements ?? "…"} · Average package: {st?.average_package_lpa ?? "…"} LPA · Highest: {st?.highest_package_lpa ?? "…"} LPA
-      </p>
     </div>
   );
 }
 
 export default function TpOfficerDashboard() {
   const { token } = useStore();
-  const [tab, setTab] = useUrlTab<string>("/tp-officer", "overview", ["overview", "companies", "drives", "placements", "helpdesk"]);
+  const [tab, setTab] = useUrlTab<string>("/tp-officer", "overview", ["overview", "companies", "drives", "applications", "placements", "stats", "helpdesk"]);
   const t = token ?? "";
   return (
     <DashShell
@@ -368,7 +508,9 @@ export default function TpOfficerDashboard() {
         { key: "overview", label: "Dashboard", group: "Main" },
         { key: "companies", label: "Companies", group: "Main" },
         { key: "drives", label: "Drives", group: "Main" },
-        { key: "placements", label: "Placements & Stats", group: "Main" },
+        { key: "applications", label: "Applications", group: "Main" },
+        { key: "placements", label: "Placements", group: "Main" },
+        { key: "stats", label: "Stats", group: "Main" },
         { key: "helpdesk", label: "Helpdesk", group: "Support" },
       ]}
       active={tab}
@@ -378,7 +520,9 @@ export default function TpOfficerDashboard() {
       {tab === "overview" && <Overview token={t} goDrives={() => setTab("drives")} />}
       {tab === "companies" && <Companies token={t} />}
       {tab === "drives" && <Drives token={t} />}
-      {tab === "placements" && <Placements token={t} />}
+      {tab === "applications" && <ApplicationsTab token={t} />}
+      {tab === "placements" && <PlacementsTab token={t} />}
+      {tab === "stats" && <StatsTab token={t} />}
       {tab === "helpdesk" && <HelpdeskPage token={t} />}
     </DashShell>
   );

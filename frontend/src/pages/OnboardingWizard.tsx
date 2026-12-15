@@ -2,6 +2,15 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "../lib/api";
 import { LogoLockup } from "../components/Logo";
+import { AlertBanner, Spinner, Stepper, Switch } from "../components/ui";
+import { Icon } from "../lib/icons";
+
+const TOUR_ICONS: Record<string, string[]> = {
+  student: ["assignments", "attendance", "marks"],
+  instructor: ["assignments", "review", "attendance"],
+  hod: ["structure", "teachers", "analytics"],
+  admin: ["departments", "users", "security"],
+};
 
 type Division = { id: string; name: string; semester_id: string };
 
@@ -92,28 +101,21 @@ export default function OnboardingWizard({
     <div className="min-h-screen" style={{ background: "#faf8ff", display: "flex", alignItems: "center", justifyContent: "center", padding: "2rem 1rem" }}>
       <main className="gf-card" style={{ width: "100%", maxWidth: 560, padding: "2rem", boxShadow: "0 20px 50px rgba(15,23,42,0.08)" }}>
         <LogoLockup size={32} />
-        {/* Stepper */}
-        <div className="gf-row mt-5" style={{ gap: 6 }}>
-          {steps.map((s, i) => (
-            <div key={s} style={{ flex: 1, textAlign: "center" }}>
-              <div style={{ height: 4, borderRadius: 999, background: i <= step ? "#0058bd" : "#e5e7eb" }} />
-              <div className="text-[11px] mt-1" style={{ color: i <= step ? "#0058bd" : "#9ca3af", fontWeight: i === step ? 700 : 400 }}>
-                {s}
-              </div>
-            </div>
-          ))}
+        {/* Stepper (kit) */}
+        <div className="mt-5">
+          <Stepper steps={steps} current={step} />
         </div>
 
-        <div className="mt-6">
+        <div key={`${step}-${tourIdx}`} className="mt-6 gf-page-enter">
           {logical === 0 && (
             <>
-              <h1 className="text-xl font-bold tracking-tight">Welcome to GradeForge, {name.split(" ")[0] || "there"} 👋</h1>
+              <h1 className="text-xl font-bold tracking-tight">Welcome to GradeForge, {name.split(" ")[0] || "there"}</h1>
               <p className="text-sm text-gray-500 mt-2" style={{ lineHeight: 1.7 }}>
                 You're signed in as <strong>{role}</strong>. This 1-minute setup connects you to your
                 division, tunes notifications, and tours your dashboard.
               </p>
-              <button onClick={() => go(step + 1)} className="gf-btn-primary mt-5" style={{ width: "100%" }}>
-                Start setup →
+              <button autoFocus onClick={() => go(step + 1)} className="gf-btn-primary nudge mt-5 justify-center" style={{ width: "100%" }}>
+                Start setup <span className="icon" aria-hidden="true">→</span>
               </button>
             </>
           )}
@@ -148,7 +150,7 @@ export default function OnboardingWizard({
               </div>
               <div className="gf-row mt-5" style={{ gap: "0.6rem" }}>
                 <button onClick={() => go(step - 1)} className="gf-btn-ghost" style={{ flex: 1 }}>← Back</button>
-                <button onClick={() => go(step + 1)} className="gf-btn-primary" style={{ flex: 2 }}>
+                <button autoFocus onClick={() => go(step + 1)} className="gf-btn-primary nudge" style={{ flex: 2 }}>
                   {divisionId ? "Continue →" : "Skip for now →"}
                 </button>
               </div>
@@ -165,15 +167,14 @@ export default function OnboardingWizard({
               ].map((o) => (
                 <label key={o.t} className="gf-row mt-2" style={{ gap: "0.75rem", background: "#f8fafc", borderRadius: "0.8rem", padding: "0.8rem 1rem", cursor: "pointer", justifyContent: "space-between" }}>
                   <span>
-                    <span className="text-sm font-semibold block">{o.t}</span>
                     <span className="text-xs text-gray-500">{o.s}</span>
                   </span>
-                  <input type="checkbox" checked={o.v} onChange={(e) => o.set(e.target.checked)} className="w-5 h-5 accent-blue-600" />
+                  <Switch label={o.t} checked={o.v} onChange={o.set} />
                 </label>
               ))}
               <div className="gf-row mt-5" style={{ gap: "0.6rem" }}>
                 <button onClick={() => go(step - 1)} className="gf-btn-ghost" style={{ flex: 1 }}>← Back</button>
-                <button onClick={() => go(step + 1)} className="gf-btn-primary" style={{ flex: 2 }}>Continue →</button>
+                <button autoFocus onClick={() => go(step + 1)} className="gf-btn-primary nudge" style={{ flex: 2 }}>Continue →</button>
               </div>
             </>
           )}
@@ -183,7 +184,9 @@ export default function OnboardingWizard({
               <h1 className="text-xl font-bold tracking-tight">Your dashboard tour</h1>
               <p className="text-sm text-gray-500 mt-1 mb-4">Card {tourIdx + 1} of {tour.length} — what lives where.</p>
               <div style={{ background: "#eff6ff", border: "1px solid #bfdbfe", borderRadius: "0.9rem", padding: "1.25rem" }}>
-                <div className="text-base font-bold" style={{ color: "#1d4ed8" }}>{tour[tourIdx].t}</div>
+                <div className="text-base font-bold flex items-center gap-2" style={{ color: "#1d4ed8" }}>
+                  <Icon name={(TOUR_ICONS[role] ?? TOUR_ICONS.student)[tourIdx] ?? "overview"} size={20} /> {tour[tourIdx].t}
+                </div>
                 {tour[tourIdx].ps.map((p, i) => (
                   <p key={i} className="text-sm text-gray-700 mt-2" style={{ lineHeight: 1.6 }}>{p}</p>
                 ))}
@@ -195,10 +198,10 @@ export default function OnboardingWizard({
                   <button onClick={() => go(step - 1)} className="gf-btn-ghost" style={{ flex: 1 }}>← Back</button>
                 )}
                 {tourIdx < tour.length - 1 ? (
-                  <button onClick={() => setTourIdx(tourIdx + 1)} className="gf-btn-primary" style={{ flex: 2 }}>Next →</button>
+                  <button autoFocus onClick={() => setTourIdx(tourIdx + 1)} className="gf-btn-primary nudge" style={{ flex: 2 }}>Next →</button>
                 ) : (
-                  <button onClick={finish} disabled={busy} className="gf-btn-primary" style={{ flex: 2, opacity: busy ? 0.6 : 1 }}>
-                    {busy ? "Finishing…" : "Finish & open dashboard ✓"}
+                  <button autoFocus onClick={finish} disabled={busy} className="gf-btn-primary nudge" style={{ flex: 2, opacity: busy ? 0.6 : 1 }}>
+                    {busy ? <Spinner size={15} /> : null} {busy ? "Finishing…" : "Finish & open dashboard"}
                   </button>
                 )}
               </div>
@@ -210,9 +213,9 @@ export default function OnboardingWizard({
         </div>
 
         {error && (
-          <p className="text-xs text-red-600 mt-4" style={{ background: "#fef2f2", border: "1px solid #fecaca", borderRadius: "0.8rem", padding: "0.65rem 0.85rem" }}>
-            {error}
-          </p>
+          <div className="mt-4">
+            <AlertBanner tone="error" title="Could not save onboarding" message={error} />
+          </div>
         )}
       </main>
     </div>

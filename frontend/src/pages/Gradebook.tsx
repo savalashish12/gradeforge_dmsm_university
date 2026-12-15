@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../lib/api";
-import { ConfirmModal } from "../components/ui";
+import { ConfirmModal, WingBadge } from "../components/ui";
 
 const inputCls = "border rounded-lg px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-blue-500";
 const selectCls = `${inputCls} bg-white`;
@@ -215,9 +215,16 @@ export default function Gradebook({ token }: { token: string }) {
             <div className="flex items-center justify-between flex-wrap gap-2">
               <h2 className="text-sm font-semibold text-gray-800">Mark components</h2>
               <div className="flex items-center gap-2 text-xs">
-                <span className={`font-semibold ${Math.abs(weightTotal - 100) > 0.01 ? "text-red-600" : "text-green-700"}`}>
+                <span
+                  className="font-bold px-2.5 py-1 rounded-full border"
+                  style={Math.abs(weightTotal - 100) > 0.01
+                    ? { color: "var(--danger)", background: "color-mix(in srgb, var(--danger) 10%, transparent)", borderColor: "var(--border)" }
+                    : { color: "var(--ok)", background: "color-mix(in srgb, var(--ok) 12%, transparent)", borderColor: "var(--border)" }}
+                  aria-label={Math.abs(weightTotal - 100) > 0.01 ? "Weight total must be 100 percent" : "Weight total is 100 percent"}
+                >
                   Total weight: {Math.round(weightTotal * 100) / 100}%
                 </span>
+                {summaryQ.data?.wing && <WingBadge wing={summaryQ.data.wing} />}
                 {schemeLabel && <span className="px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200 font-semibold">{schemeLabel}</span>}
                 {isPublished ? (
                   <span className="px-2 py-0.5 rounded-full bg-green-100 text-green-800 border border-green-200 font-semibold">Published</span>

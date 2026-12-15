@@ -1,15 +1,28 @@
 import { useMemo, useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { useQuery } from "@tanstack/react-query";
 import StaticShell, { type LegalDoc } from "../components/StaticShell";
+import {
+  Accordion, EmptyState, PageHeader, SearchInput, SegmentedControl, Skeleton, StatusPill, Tabs,
+} from "../components/ui";
+import { Icon } from "../lib/icons";
+import { useUrlTab } from "../lib/useUrlTab";
+import { useStore } from "../store";
+import { api } from "../lib/api";
+import { homeForRole } from "../lib/guards";
+import { SITE } from "../lib/siteConfig";
 
-type Guide = { id: string; title: string; body: string[] };
-type Faq = { q: string; a: string };
+type Guide = { id: string; title: string; body: string[]; icon: string; roles: string[] };
+type Faq = { q: string; a: string; topic: string };
 
 const GUIDES: Guide[] = [
   {
     id: "start",
     title: "Getting started",
+    icon: "subjects",
+    roles: ["student", "teacher", "hod", "admin"],
     body: [
-      "Register with your institutional email, pick your role (student, instructor, or HOD), and choose your institution from the dropdown.",
+      "Register with your institutional email, pick your role (student, instructor, or HOD), and choose your programme from the catalogue.",
       "After your first sign-in, a 1-minute onboarding wizard connects you to your division, tunes notifications, and tours your dashboard.",
       "Verify your email from the amber banner on your dashboard — it unlocks password recovery and email notifications.",
     ],
@@ -17,6 +30,8 @@ const GUIDES: Guide[] = [
   {
     id: "student",
     title: "For students",
+    icon: "students",
+    roles: ["student"],
     body: [
       "Assignments tab: upload PDF/DOCX submissions and track status from QUEUED through EVALUATED.",
       "Attendance tab: enter the 6-character daily key your teacher displays — keys expire after 2 minutes, and exit attendance uses a separate key.",
@@ -27,6 +42,8 @@ const GUIDES: Guide[] = [
   {
     id: "teacher",
     title: "For instructors",
+    icon: "teachers",
+    roles: ["teacher"],
     body: [
       "Create assignments and attach a versioned rubric (criteria weights must sum to 100). The AI grades every submission twice.",
       "Review queue: runs with a score delta above 8 land here. Accept, Edit, or Reject each criterion, then publish.",
@@ -36,15 +53,19 @@ const GUIDES: Guide[] = [
   {
     id: "hod",
     title: "For HODs & admins",
+    icon: "departments",
+    roles: ["hod", "admin"],
     body: [
       "Build the hierarchy: departments → courses → academic years → semesters → divisions & subjects.",
       "Assign teachers to subject + division pairs; enroll students into semester + division.",
-      "Admins provision institutions and HOD accounts; every view is scoped by institution_id at the API layer.",
+      "Approvals clear pending staff registrations; every view is scoped to your institution and department at the API layer.",
     ],
   },
   {
     id: "account",
     title: "Account & security",
+    icon: "security",
+    roles: ["student", "teacher", "hod", "admin"],
     body: [
       "Profile & Settings lives in your dashboard sidebar: display name, avatar, password change, notification preferences, and account deletion.",
       "Enable TOTP two-factor authentication for a 6-digit login challenge via any authenticator app.",
@@ -53,15 +74,31 @@ const GUIDES: Guide[] = [
   },
 ];
 
+const FAQ_TOPICS = ["Account", "Attendance", "Assignments & AI grading", "Marks", "Placement", "Services", "Helpdesk"] as const;
+
 const FAQS: Faq[] = [
-  { q: "Why is my evaluation still PROCESSING?", a: "The dual-pass AI pipeline (parse → chunk → embed → score ×2 → consistency check) takes up to ~2 minutes per document. Queued submissions process in order." },
-  { q: "What does the consistency flag mean?", a: "The two AI runs disagreed by more than 8 points, so an instructor must review before the score publishes. This is by design — doubtful marks never auto-publish." },
-  { q: "My attendance key says expired?", a: "Keys are valid for 2 minutes by design (prevents screenshot sharing). Ask your teacher to start a fresh session." },
-  { q: "Can another institution see my data?", a: "No. Every record carries an institution_id boundary and the API rejects cross-institution access with 403." },
-  { q: "Where is my data stored?", a: "GradeForge is local-first: SQLite on your institution's server by default, with an optional move to managed Postgres later. No code changes are needed for the switch." },
+  { topic: "Assignments & AI grading", q: "Why is my evaluation still PROCESSING?", a: "The dual-pass AI pipeline (parse → chunk → embed → score ×2 → consistency check) takes up to ~2 minutes per document. Queued submissions process in order." },
+  { topic: "Assignments & AI grading", q: "What does the consistency flag mean?", a: "The two AI runs disagreed by more than 8 points, so an instructor must review before the score publishes. This is by design — doubtful marks never auto-publish." },
+  { topic: "Attendance", q: "My attendance key says expired?", a: "Keys are valid for 2 minutes by design (prevents screenshot sharing). Ask your teacher to start a fresh session." },
+  { topic: "Account", q: "Can another institution see my data?", a: "No. Every record carries an institution_id boundary and the API rejects cross-institution access with 403." },
+  { topic: "Account", q: "Where is my data stored?", a: "GradeForge is local-first: SQLite on your institution's server by default, with an optional move to managed Postgres later. No code changes are needed for the switch." },
+  { topic: "Placement", q: "How does placement eligibility work?", a: "Each drive sets its own criteria (programmes, wings, minimum CGPA, max backlogs, minimum attendance, batch year). Your dashboard shows eligible drives with the reasons, and applications move applied → shortlisted → interviewed → selected." },
+  { topic: "Services", q: "How do I track my certificate request?", a: "Open Services → My requests. Your request moves through stages (HOD review, then admin approval); when issued, the PDF downloads from the same list and anyone can verify it at /verify with its code." },
+  { topic: "Helpdesk", q: "How do I raise a support ticket?", a: "After signing in, open Helpdesk in your sidebar, choose a category and priority, describe the issue and attach files if needed. Staff replies appear in the same thread, and you can rate the resolution." },
+  { topic: "Marks", q: "When do my marks appear?", a: "Only after your teacher publishes the subject. Until then the subject shows “Not published yet” — check Marks → Current term after results are declared." },
 ];
 
 const CHANGELOG: { v: string; date: string; items: string[] }[] = [
+  {
+    v: `v${SITE.version}`,
+    date: "2026-12-15",
+    items: [
+      "UI foundation: design tokens, dark theme, EN/मराठी switcher, icons and a shared component kit (dev gallery at /ui-gallery).",
+      "Public header/footer redesign with command palette (Ctrl+K), newsletter signup and one-click unsubscribe.",
+      "Dashboard chrome: collapsible icon rail, topbar with palette and status, notification bell with tabs, profile menu with sign-out confirmation.",
+      "Contact form with admin inbox, and a fresh-database migration fix so new installs run upgrade + seed cleanly.",
+    ],
+  },
   {
     v: "v0.2.0",
     date: "2026-09-16",
@@ -83,6 +120,30 @@ const CHANGELOG: { v: string; date: string; items: string[] }[] = [
   },
 ];
 
+function Highlight({ text, q }: { text: string; q: string }) {
+  const query = q.trim();
+  if (!query) return <>{text}</>;
+  const lower = text.toLowerCase();
+  const needle = query.toLowerCase();
+  const parts: React.ReactNode[] = [];
+  let i = 0;
+  let k = 0;
+  for (;;) {
+    const idx = lower.indexOf(needle, i);
+    if (idx < 0) break;
+    if (idx > i) parts.push(text.slice(i, idx));
+    parts.push(
+      <mark key={k++} style={{ background: "var(--accent)", color: "#111827", borderRadius: 2, padding: "0 1px" }}>
+        {text.slice(idx, idx + needle.length)}
+      </mark>,
+    );
+    i = idx + needle.length;
+  }
+  if (parts.length === 0) return <>{text}</>;
+  if (i < text.length) parts.push(text.slice(i));
+  return <>{parts}</>;
+}
+
 export default function HelpPage({
   onHome,
   onSignIn,
@@ -94,114 +155,195 @@ export default function HelpPage({
   onHelp: () => void;
   onLegal: (doc: LegalDoc) => void;
 }) {
+  const navigate = useNavigate();
+  const token = useStore((s) => s.token);
+  const [tab, setTab] = useUrlTab<string>("/help", "guides", ["guides", "faq", "changelog"]);
   const [q, setQ] = useState("");
-  const [active, setActive] = useState<string>("start");
-  const [showChangelog, setShowChangelog] = useState(false);
+  const [roleFilter, setRoleFilter] = useState<string>("all");
+
+  const me = useQuery({
+    queryKey: ["me", token],
+    queryFn: () => api("/auth/me", token ?? ""),
+    enabled: !!token,
+  });
 
   const query = q.trim().toLowerCase();
-  const guides = useMemo(
-    () => (query ? GUIDES.filter((g) => (g.title + g.body.join(" ")).toLowerCase().includes(query)) : GUIDES),
-    [query]
+  const searching = query.length > 0;
+
+  const matchedGuides = useMemo(
+    () => (searching ? GUIDES.filter((g) => (g.title + g.body.join(" ")).toLowerCase().includes(query)) : GUIDES),
+    [searching, query],
   );
-  const faqs = useMemo(
-    () => (query ? FAQS.filter((f) => (f.q + f.a).toLowerCase().includes(query)) : FAQS),
-    [query]
+  const matchedFaqs = useMemo(
+    () => (searching ? FAQS.filter((f) => (f.q + f.a).toLowerCase().includes(query)) : FAQS),
+    [searching, query],
+  );
+  const visibleGuides = roleFilter === "all" ? matchedGuides : matchedGuides.filter((g) => g.roles.includes(roleFilter));
+  const noResults = searching && matchedGuides.length === 0 && matchedFaqs.length === 0;
+
+  const roleOptions = [
+    { value: "all", label: "All roles" },
+    { value: "student", label: "Student" },
+    { value: "teacher", label: "Teacher" },
+    { value: "hod", label: "HOD" },
+    { value: "admin", label: "Admin" },
+  ];
+
+  const ticketPath = me.data ? `${homeForRole(me.data.role)}/helpdesk` : null;
+
+  const guideCard = (g: Guide) => (
+    <article key={g.id} className="gf-card is-interactive p-5">
+      <h3 className="font-bold flex items-center gap-2">
+        <span className="inline-flex w-9 h-9 rounded-xl items-center justify-center" style={{ background: "var(--brand-50)", color: "var(--brand)" }} aria-hidden="true">
+          <Icon name={g.icon} size={17} />
+        </span>
+        <Highlight text={g.title} q={q} />
+      </h3>
+      <div className="mt-3">
+        <Accordion
+          items={[
+            {
+              title: "Steps",
+              content: (
+                <ol className="space-y-2 list-none">
+                  {g.body.map((p, i) => (
+                    <li key={i} className="flex gap-2">
+                      <span className="font-bold shrink-0" style={{ color: "var(--brand)" }}>{i + 1}.</span>
+                      <span><Highlight text={p} q={q} /></span>
+                    </li>
+                  ))}
+                </ol>
+              ),
+            },
+          ]}
+        />
+      </div>
+    </article>
   );
 
   return (
-    <StaticShell onHome={onHome} onSignIn={onSignIn} onHelp={onHelp} onLegal={onLegal}>
-      <div className="gf-container" style={{ paddingBlock: "2.5rem" }}>
-        <h1 className="text-2xl font-bold tracking-tight">Help & Docs</h1>
-        <p className="text-sm text-gray-500 mt-1">Guides, answers, and what's new in GradeForge.</p>
-        <input
-          className="w-full border border-gray-200 rounded-xl px-3.5 py-2.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 mt-4"
-          placeholder="Search guides & FAQs…"
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-          style={{ maxWidth: 480 }}
+    <StaticShell
+      onHome={onHome}
+      onSignIn={onSignIn}
+      onHelp={onHelp}
+      onLegal={onLegal}
+      breadcrumbs={[{ label: "Home", onClick: onHome }, { label: "Help" }]}
+    >
+      <div className="gf-container gf-section" style={{ maxWidth: 1120 }}>
+        <PageHeader
+          title="Help & Docs"
+          subtitle="Guides, answers, and what's new in GradeForge."
         />
+        <div className="mt-5" style={{ maxWidth: 560 }}>
+          <SearchInput value={q} onChange={setQ} placeholder="Search guides & FAQs…" label="Search help" />
+        </div>
 
-        <div className="mt-6" style={{ display: "flex", gap: "2rem", alignItems: "flex-start", flexWrap: "wrap" }}>
-          <aside style={{ flex: "0 0 200px", position: "sticky", top: "1rem" }}>
-            <p className="text-xs font-semibold uppercase tracking-wider text-gray-400 mb-2">Guides</p>
-            <div style={{ display: "flex", flexDirection: "column", gap: "0.25rem" }}>
-              {guides.map((g) => (
-                <button
-                  key={g.id}
-                  onClick={() => { setActive(g.id); setShowChangelog(false); }}
-                  className="text-sm text-left"
-                  style={{
-                    padding: "0.6rem 0.9rem",
-                    borderRadius: "0.7rem",
-                    background: g.id === active && !showChangelog ? "#e3e7ff" : "transparent",
-                    color: g.id === active && !showChangelog ? "#1d4ed8" : "#475569",
-                    fontWeight: g.id === active && !showChangelog ? 600 : 400,
-                  }}
-                >
-                  {g.title}
-                </button>
-              ))}
-            </div>
-            <p className="text-xs font-semibold uppercase tracking-wider text-gray-400 mt-4 mb-2">More</p>
-            <button
-              onClick={() => setShowChangelog(true)}
-              className="text-sm text-left"
-              style={{
-                width: "100%",
-                padding: "0.6rem 0.9rem",
-                borderRadius: "0.7rem",
-                background: showChangelog ? "#e3e7ff" : "transparent",
-                color: showChangelog ? "#1d4ed8" : "#475569",
-                fontWeight: showChangelog ? 600 : 400,
-              }}
-            >
-              📋 Changelog
-            </button>
-          </aside>
-
-          <main className="gf-card" style={{ flex: "1 1 480px", padding: "2rem", boxShadow: "0 20px 50px rgba(15,23,42,0.06)" }}>
-            {showChangelog ? (
-              <>
-                <h2 className="text-xl font-bold">Changelog</h2>
-                {CHANGELOG.map((c) => (
-                  <section key={c.v} className="mt-5">
-                    <div className="gf-row" style={{ gap: "0.6rem", alignItems: "baseline" }}>
-                      <span className="text-sm font-bold" style={{ background: "#0058bd", color: "#fff", borderRadius: "0.5rem", padding: "0.15rem 0.6rem" }}>{c.v}</span>
-                      <span className="text-xs text-gray-400">{c.date}</span>
-                    </div>
-                    <ul className="mt-2" style={{ display: "flex", flexDirection: "column", gap: "0.4rem" }}>
-                      {c.items.map((it, i) => (
-                        <li key={i} className="text-sm text-gray-600" style={{ lineHeight: 1.6 }}>• {it}</li>
-                      ))}
-                    </ul>
-                  </section>
-                ))}
-              </>
-            ) : guides.length === 0 ? (
-              <p className="text-sm text-gray-500">No guides match “{q}”. Try different words, or browse the FAQs below.</p>
-            ) : (
-              <>
-                {(query ? guides : guides.filter((g) => g.id === active)).map((g) => (
-                  <section key={g.id}>
-                    <h2 className="text-xl font-bold">{g.title}</h2>
-                    {g.body.map((p, i) => (
-                      <p key={i} className="text-sm text-gray-600 mt-2" style={{ lineHeight: 1.7 }}>{p}</p>
-                    ))}
-                  </section>
-                ))}
-                <section className="mt-8">
-                  <h2 className="text-xl font-bold">Frequently asked</h2>
-                  {faqs.length === 0 && <p className="text-sm text-gray-500 mt-2">No FAQs match “{q}”.</p>}
-                  {faqs.map((f) => (
-                    <div key={f.q} className="mt-3" style={{ background: "#f8fafc", borderRadius: "0.8rem", padding: "0.9rem 1.1rem" }}>
-                      <p className="text-sm font-bold">{f.q}</p>
-                      <p className="text-sm text-gray-600 mt-1" style={{ lineHeight: 1.6 }}>{f.a}</p>
-                    </div>
-                  ))}
-                </section>
-              </>
+        <div className="grid lg:grid-cols-[1fr_300px] gap-6 mt-8 items-start">
+          <div className="min-w-0 space-y-6">
+            {!searching && (
+              <Tabs
+                tabs={[
+                  { key: "guides", label: "Guides" },
+                  { key: "faq", label: "FAQ" },
+                  { key: "changelog", label: "Changelog" },
+                ]}
+                active={tab}
+                onChange={setTab}
+              />
             )}
-          </main>
+
+            {searching ? (
+              noResults ? (
+                <EmptyState
+                  title={`No results for “${q.trim()}”`}
+                  hint="Try different words, or ask us directly — we usually reply within a working day."
+                  icon={<Icon name="search" size={36} />}
+                  action={<button type="button" className="gf-btn-primary" onClick={() => navigate("/contact")}>Contact us</button>}
+                />
+              ) : (
+                <>
+                  {matchedGuides.length > 0 && (
+                    <section aria-label="Matching guides">
+                      <h2 className="font-bold flex items-center gap-2 mb-3"><Icon name="subjects" size={17} /> Guides</h2>
+                      <div className="grid md:grid-cols-2 gap-4">{matchedGuides.map(guideCard)}</div>
+                    </section>
+                  )}
+                  {matchedFaqs.length > 0 && (
+                    <section aria-label="Matching FAQs">
+                      <h2 className="font-bold mb-3">FAQs</h2>
+                      <Accordion items={matchedFaqs.map((f) => ({ title: f.q, content: <Highlight text={f.a} q={q} /> }))} />
+                    </section>
+                  )}
+                </>
+              )
+            ) : tab === "guides" ? (
+              <>
+                <SegmentedControl label="Guides by role" options={roleOptions} value={roleFilter} onChange={setRoleFilter} />
+                <div className="grid md:grid-cols-2 gap-4">
+                  {visibleGuides.map(guideCard)}
+                </div>
+                {visibleGuides.length === 0 && (
+                  <EmptyState title="No guides for this role" hint="Try the All roles filter." icon={<Icon name="subjects" size={36} />} />
+                )}
+              </>
+            ) : tab === "faq" ? (
+              <div className="space-y-7">
+                {FAQ_TOPICS.map((topic) => {
+                  const items = FAQS.filter((f) => f.topic === topic);
+                  if (items.length === 0) return null;
+                  return (
+                    <section key={topic} aria-label={topic}>
+                      <h2 className="font-bold mb-2.5 flex items-center gap-2"><Icon name="circleHelp" size={17} /> {topic}</h2>
+                      <Accordion items={items.map((f) => ({ title: f.q, content: f.a }))} />
+                    </section>
+                  );
+                })}
+              </div>
+            ) : (
+              <section aria-label="Changelog">
+                <h2 className="font-bold flex items-center gap-2"><Icon name="history" size={17} /> Changelog</h2>
+                <ol className="relative mt-5 space-y-0">
+                  <span className="absolute left-[7px] top-2 bottom-2 w-px" style={{ background: "var(--border)" }} aria-hidden="true" />
+                  {CHANGELOG.map((c, idx) => (
+                    <li key={c.v} className="relative pl-8 pb-7 last:pb-0">
+                      <span className="absolute left-0 top-1 w-4 h-4 rounded-full border-2" style={{ background: idx === 0 ? "var(--accent)" : "var(--surface)", borderColor: idx === 0 ? "var(--accent)" : "var(--border)" }} aria-hidden="true" />
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <StatusPill status="published" label={c.v} />
+                        <span className="text-xs" style={{ color: "var(--muted)" }}>{c.date}</span>
+                        {idx === 0 && <span className="text-[10px] font-bold px-2 py-0.5 rounded-full" style={{ background: "var(--brand-50)", color: "var(--brand)" }}>Current</span>}
+                      </div>
+                      <ul className="mt-2 space-y-1.5">
+                        {c.items.map((it, i) => (
+                          <li key={i} className="text-sm flex gap-2" style={{ color: "var(--muted)", lineHeight: 1.6 }}>
+                            <Icon name="ok" size={14} className="shrink-0 mt-0.5" /> {it}
+                          </li>
+                        ))}
+                      </ul>
+                    </li>
+                  ))}
+                </ol>
+              </section>
+            )}
+
+            {searching && <Skeleton lines={2} />}
+          </div>
+
+          {/* Side card */}
+          <aside className="gf-card p-5 lg:sticky lg:top-24 space-y-3" aria-label="Still stuck">
+            <h2 className="font-bold flex items-center gap-2"><Icon name="helpdesk" size={17} /> Still stuck?</h2>
+            <p className="text-sm" style={{ color: "var(--muted)", lineHeight: 1.65 }}>
+              Message the helpdesk cell through the contact form, or raise a tracked ticket from your dashboard.
+            </p>
+            <div className="flex flex-wrap gap-2">
+              <button type="button" className="gf-btn-ghost" onClick={() => navigate("/contact")}>Contact</button>
+              {token && ticketPath && (
+                <button type="button" className="gf-btn-primary" onClick={() => navigate(ticketPath)}>Raise a ticket</button>
+              )}
+            </div>
+            <p className="text-xs" style={{ color: "var(--muted)" }}>
+              Email: <a href={`mailto:${SITE.helpdeskEmail}`} className="gf-footer-link font-medium">{SITE.helpdeskEmail}</a>
+            </p>
+          </aside>
         </div>
       </div>
     </StaticShell>
