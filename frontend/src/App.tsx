@@ -26,6 +26,8 @@ const TeacherDashboard = lazy(() => import("./pages/TeacherDashboard.tsx"));
 const HODDashboard = lazy(() => import("./pages/HODDashboard.tsx"));
 const AdminDashboard = lazy(() => import("./pages/AdminDashboard.tsx"));
 const TpOfficerDashboard = lazy(() => import("./pages/TpOfficerDashboard.tsx"));
+// UI-0: dev-only kit gallery (never in production bundle routing).
+const UiGallery = import.meta.env.DEV ? lazy(() => import("./pages/UiGallery")) : null;
 
 const client = new QueryClient();
 
@@ -233,6 +235,9 @@ function Shell() {
             </RequireRole>
           }
         />
+        {import.meta.env.DEV && UiGallery && (
+          <Route path="/ui-gallery" element={<UiGallery />} />
+        )}
         <Route path="*" element={<NotFoundPage {...pub} />} />
       </Routes>
     </Suspense>
