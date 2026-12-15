@@ -1,57 +1,53 @@
-import { LogoLockup } from "./Logo";
+import { useQuery } from "@tanstack/react-query";
+import { api } from "../lib/api";
+import SiteHeader from "./SiteHeader";
+import SiteFooter from "./SiteFooter";
+import { Breadcrumbs } from "./ui";
 
 export type LegalDoc = "terms" | "privacy" | "cookies";
 
-/** Slim public shell (logo header + legal footer) for static pages. */
+/**
+ * UI-1 public shell: new SiteHeader (top bar + glass nav) on top, new
+ * SiteFooter at the bottom, with an optional breadcrumb slot under the bar
+ * for inner pages. Props are the original shell callbacks (onRegister is
+ * optional — pages that never had it fall back to router navigation).
+ */
 export default function StaticShell({
   onHome,
   onSignIn,
+  onRegister,
   onHelp,
   onLegal,
+  breadcrumbs,
   children,
 }: {
   onHome: () => void;
   onSignIn: () => void;
+  onRegister?: () => void;
   onHelp: () => void;
   onLegal: (doc: LegalDoc) => void;
+  breadcrumbs?: { label: string; onClick?: () => void }[];
   children: React.ReactNode;
 }) {
+  const health = useQuery({
+    queryKey: ["health"],
+    queryFn: () => api("/health"),
+    refetchInterval: 30000,
+  });
+
   return (
-    <div className="min-h-screen" style={{ background: "#faf8ff", display: "flex", flexDirection: "column" }}>
-      <header style={{ background: "#fff", borderBottom: "1px solid #eef2f7" }}>
-        <div className="gf-container gf-row" style={{ justifyContent: "space-between", height: 64 }}>
-          <button onClick={onHome} aria-label="GradeForge home" style={{ display: "inline-flex" }}>
-            <LogoLockup />
-          </button>
-          <div className="gf-row">
-            <button onClick={onHelp} className="text-sm text-gray-600 hover:text-gray-900 font-medium">
-              Help
-            </button>
-            <button onClick={onSignIn} className="gf-btn-primary" style={{ padding: "0.55rem 1.1rem" }}>
-              Sign In
-            </button>
-          </div>
-        </div>
-      </header>
+    <div className="min-h-screen flex flex-col" style={{ background: "var(--bg)", color: "var(--text)" }}>
+      <SiteHeader apiOnline={!!health.data} onSignIn={onSignIn} onRegister={onRegister} onHome={onHome} />
 
-      <div style={{ flex: 1 }}>{children}</div>
-
-      <footer style={{ background: "#fff", borderTop: "1px solid #eef2f7" }}>
-        <div
-          className="gf-container text-xs text-gray-500"
-          style={{ paddingBlock: "1.25rem", display: "flex", flexWrap: "wrap", gap: "0.75rem", justifyContent: "space-between" }}
-        >
-          <span className="gf-row" style={{ gap: "1rem" }}>
-            {(["terms", "privacy", "cookies"] as LegalDoc[]).map((d) => (
-              <button key={d} onClick={() => onLegal(d)} className="hover:text-gray-900 capitalize">
-                {d === "terms" ? "Terms" : d}
-              </button>
-            ))}
-            <button onClick={onHelp} className="hover:text-gray-900">Help</button>
-          </span>
-          <span>© 2026 GradeForge · Academic AI</span>
+      {breadcrumbs && breadcrumbs.length > 0 && (
+        <div className="gf-container pt-4">
+          <Breadcrumbs items={breadcrumbs} />
         </div>
-      </footer>
+      )}
+
+      <main className="flex-1">{children}</main>
+
+      <SiteFooter onSignIn={onSignIn} onRegister={onRegister} onHome={onHome} onHelp={onHelp} onLegal={onLegal} />
     </div>
   );
 }

@@ -132,6 +132,21 @@ h1,h2,h3,.gf-display{font-family:Poppins,Inter,sans-serif}
 .gf-header{position:sticky;top:0;z-index:40;backdrop-filter:blur(12px);
   background:color-mix(in srgb,var(--surface) 88%,transparent);border-bottom:1px solid var(--border)}
 
+/* UI-1 header/footer effects */
+.glass-header.is-scrolled{box-shadow:var(--shadow-2)}
+.gf-burger{display:inline-flex;flex-direction:column;gap:5px;padding:8px}
+.gf-burger span{display:block;width:20px;height:2px;border-radius:2px;background:currentColor;
+  transition:transform var(--t) var(--ease),opacity var(--t)}
+.gf-burger.is-open span:first-child{transform:translateY(7px) rotate(45deg)}
+.gf-burger.is-open span:nth-child(2){opacity:0}
+.gf-burger.is-open span:nth-child(3){transform:translateY(-7px) rotate(-45deg)}
+.gf-footer-link{color:var(--muted);transition:color var(--t)}
+.gf-footer-link:hover{color:var(--brand)}
+.gf-social{display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:10px;
+  border:1px solid var(--border);color:var(--muted);background:var(--surface);
+  transition:transform var(--t) var(--ease),color var(--t),border-color var(--t)}
+.gf-social:hover{transform:translateY(-2px);color:var(--brand);border-color:var(--brand)}
+
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;
     transition-duration:.01ms!important;scroll-behavior:auto!important}

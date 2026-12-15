@@ -669,17 +669,45 @@ export function Drawer({
 }: {
   open: boolean; title: string; onClose: () => void; children: ReactNode; side?: "left" | "right";
 }) {
+  const panelRef = useRef<HTMLElement>(null);
   useEffect(() => {
     if (!open) return;
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
+    const previouslyFocused = document.activeElement as HTMLElement | null;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const focusables = () =>
+      Array.from(
+        panelRef.current?.querySelectorAll<HTMLElement>(
+          'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+        ) ?? [],
+      );
+    const firstFocusable = focusables()[0];
+    if (firstFocusable) firstFocusable.focus();
+    else panelRef.current?.focus();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") { onClose(); return; }
+      if (e.key !== "Tab") return;
+      const items = focusables();
+      if (items.length === 0) return;
+      const first = items[0];
+      const last = items[items.length - 1];
+      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+    };
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      document.body.style.overflow = previousOverflow;
+      previouslyFocused?.focus?.();
+    };
   }, [open, onClose]);
   if (!open) return null;
   return (
     <div className="fixed inset-0" style={{ zIndex: 80 }} role="presentation">
       <div className="overlay" onClick={onClose} aria-hidden="true" />
       <aside
+        ref={panelRef}
+        tabIndex={-1}
         className={`drawer is-open fixed top-0 h-full w-72 shadow-2xl p-5 overflow-y-auto ${side === "right" ? "from-right right-0" : "left-0"}`}
         style={{ background: "var(--surface)", color: "var(--text)", zIndex: 81 }}
         role="dialog"

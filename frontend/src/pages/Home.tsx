@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "../lib/api";
 import SiteHeader from "../components/SiteHeader";
+import SiteFooter from "../components/SiteFooter";
 import pillarAttendance from "../assets/pillar_attendance.png";
 import pillarHierarchy from "../assets/pillar-hierarchy.png";
 import pillarAIEvaluation from "../assets/pillar-ai-evaluation.png";
@@ -446,21 +447,7 @@ export default function Home({
         </div>
       </section>
 
-      <footer style={{ background: "#fff", borderTop: "1px solid #eef2f7" }}>
-        <div
-          className="gf-container text-xs text-gray-500"
-          style={{ paddingBlock: "1.25rem", display: "flex", flexWrap: "wrap", gap: "0.75rem", justifyContent: "space-between" }}
-        >
-          <span>● Institution-isolated data · Role-scoped access</span>
-          <span className="gf-row" style={{ gap: "1rem" }}>
-            <button onClick={() => onLegal("terms")} className="hover:text-gray-900">Terms</button>
-            <button onClick={() => onLegal("privacy")} className="hover:text-gray-900">Privacy</button>
-            <button onClick={() => onLegal("cookies")} className="hover:text-gray-900">Cookies</button>
-            <button onClick={onHelp} className="hover:text-gray-900">Help</button>
-            <span>© 2026 GradeForge · Academic AI</span>
-          </span>
-        </div>
-      </footer>
+      <SiteFooter onSignIn={onSignIn} onRegister={onRegister} onHome={onHome} onHelp={onHelp} onLegal={onLegal} />
     </div>
   );
 }

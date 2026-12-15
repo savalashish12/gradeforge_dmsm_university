@@ -769,6 +769,18 @@ class NotificationPref(Base):
     updated_at: Mapped[datetime] = mapped_column(default=_now, onupdate=_now)
 
 
+class NewsletterSubscriber(Base):
+    """UI-1: public footer newsletter signup (unique email, one-click unsubscribe token)."""
+
+    __tablename__ = "newsletter_subscribers"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    email: Mapped[str] = mapped_column(String(320), unique=True, index=True)
+    unsubscribe_token: Mapped[str] = mapped_column(String(64), unique=True, index=True)
+    is_subscribed: Mapped[bool] = mapped_column(Boolean, default=True)
+    created_at: Mapped[datetime] = mapped_column(default=_now)
+
+
 class PasswordResetToken(Base):
     """Single-use token for password reset. Expires after use or TTL."""
 

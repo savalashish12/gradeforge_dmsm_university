@@ -8,7 +8,7 @@ import AuthPage from "./pages/AuthPage.tsx";
 import ForgotPasswordPage from "./pages/ForgotPasswordPage.tsx";
 import ResetPasswordPage from "./pages/ResetPasswordPage.tsx";
 import VerifyEmailPage from "./pages/VerifyEmailPage.tsx";
-import DocVerifyPage from "./pages/DocVerifyPage.tsx";
+import DocVerifyPage, { VerifyEntryPage } from "./pages/DocVerifyPage.tsx";
 import LegalPage from "./pages/LegalPage.tsx";
 import HelpPage from "./pages/HelpPage.tsx";
 import NotFoundPage from "./pages/NotFoundPage.tsx";
@@ -190,6 +190,7 @@ function Shell() {
             />
           }
         />
+        <Route path="/verify" element={<VerifyEntryPage onHome={() => navigate("/")} onSignIn={() => navigate("/login")} onHelp={() => navigate("/help")} onLegal={(d) => navigate(`/legal/${d}`)} />} />
         <Route path="/verify/:code" element={<DocVerifyRoute onHome={() => navigate("/")} />} />
         <Route path="/legal" element={<Navigate to="/legal/terms" replace />} />
         <Route path="/legal/:doc" element={<LegalRoute {...pub} />} />

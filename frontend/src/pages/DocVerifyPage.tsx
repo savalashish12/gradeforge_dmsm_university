@@ -1,6 +1,9 @@
+import { useState, type FormEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { useNavigate } from "react-router-dom";
 import { api } from "../lib/api";
 import { LogoLockup } from "../components/Logo";
+import StaticShell from "../components/StaticShell";
 
 function prettyDocType(t?: string | null): string {
   if (!t) return "Document";
@@ -73,5 +76,67 @@ export default function DocVerifyPage({ code, onHome }: { code: string; onHome: 
         </button>
       </div>
     </div>
+  );
+}
+
+/** UI-1: code-entry landing for the footer "Verify a document" link (/verify). */
+export function VerifyEntryPage({ onHome, onSignIn, onHelp, onLegal }: {
+  onHome: () => void;
+  onSignIn: () => void;
+  onHelp: () => void;
+  onLegal: (doc: "terms" | "privacy" | "cookies") => void;
+}) {
+  const navigate = useNavigate();
+  const [code, setCode] = useState("");
+  const [error, setError] = useState("");
+
+  function submit(e: FormEvent) {
+    e.preventDefault();
+    const value = code.trim();
+    if (!value) {
+      setError("Enter the verification code printed on your document.");
+      return;
+    }
+    navigate(`/verify/${encodeURIComponent(value)}`);
+  }
+
+  return (
+    <StaticShell
+      onHome={onHome}
+      onSignIn={onSignIn}
+      onHelp={onHelp}
+      onLegal={onLegal}
+      breadcrumbs={[{ label: "Home", onClick: onHome }, { label: "Verify a document" }]}
+    >
+      <div className="gf-container gf-section" style={{ maxWidth: 560 }}>
+        <h1 className="text-2xl font-bold" style={{ color: "var(--text)" }}>Verify a document</h1>
+        <p className="text-sm mt-2" style={{ color: "var(--muted)" }}>
+          Every GradeForge issued document (progress report, certificate) carries a verification
+          code. Enter it below to check whether the document is currently valid.
+        </p>
+        <form onSubmit={submit} className="gf-card p-5 mt-6 space-y-3" noValidate>
+          <label className="block text-sm font-medium" htmlFor="gf-verify-code" style={{ color: "var(--text)" }}>
+            Verification code
+          </label>
+          <input
+            id="gf-verify-code"
+            className={`gf-input w-full ${error ? "is-invalid" : ""}`}
+            style={{ padding: ".6rem .8rem", fontFamily: "monospace" }}
+            value={code}
+            onChange={(e) => { setCode(e.target.value); setError(""); }}
+            placeholder="e.g. X7kP2q9Ab1"
+            autoComplete="off"
+            aria-invalid={Boolean(error)}
+            aria-describedby={error ? "gf-verify-error" : undefined}
+          />
+          {error && (
+            <p id="gf-verify-error" role="alert" className="text-xs font-medium" style={{ color: "var(--danger)" }}>
+              {error}
+            </p>
+          )}
+          <button type="submit" className="gf-btn-primary nudge">Verify document <span className="icon" aria-hidden="true">→</span></button>
+        </form>
+      </div>
+    </StaticShell>
   );
 }

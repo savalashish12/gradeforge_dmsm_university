@@ -25,6 +25,7 @@ from app.api import (
     notifications,
     performance,
     placement,
+    public,
     reports,
     rubrics,
     services,
@@ -179,6 +180,7 @@ app.include_router(reports.router)
 app.include_router(alerts.router)
 app.include_router(audit.router)
 app.include_router(placement.router)
+app.include_router(public.router)
 app.include_router(services.router)
 app.include_router(helpdesk.router)
 

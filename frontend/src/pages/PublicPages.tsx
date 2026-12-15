@@ -35,9 +35,22 @@ function PublicNav({ current, onNavigate }: { current: PublicPage; onNavigate: (
   );
 }
 
+const PUBLIC_TITLES: Record<PublicPage, string> = {
+  academics: "Academics",
+  features: "Features",
+  how: "How it works",
+  contact: "Contact",
+};
+
 function Shell({ current, props, children }: { current: PublicPage; props: Props; children: React.ReactNode }) {
   return (
-    <StaticShell onHome={props.onHome} onSignIn={props.onSignIn} onHelp={props.onHelp} onLegal={props.onLegal}>
+    <StaticShell
+      onHome={props.onHome}
+      onSignIn={props.onSignIn}
+      onHelp={props.onHelp}
+      onLegal={props.onLegal}
+      breadcrumbs={[{ label: "Home", onClick: props.onHome }, { label: PUBLIC_TITLES[current] }]}
+    >
       <div className="gf-container gf-section" style={{ maxWidth: 980 }}>
         <PublicNav current={current} onNavigate={props.onNavigate} />
         {children}
