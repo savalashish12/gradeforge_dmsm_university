@@ -160,6 +160,22 @@ h1,h2,h3,.gf-display{font-family:Poppins,Inter,sans-serif}
 .gf-pipe-path{stroke-dasharray:7 6;animation:gf-pipe-dash 1.1s linear infinite}
 @keyframes gf-pipe-dash{to{stroke-dashoffset:-26}}
 
+/* Dark-mode completion: legacy pages use Tailwind light utilities
+   (bg-white, text-gray-900…) — remap them to tokens under dark theme so
+   every page flips without per-page rewrites. */
+:root[data-theme="dark"]{color-scheme:dark}
+:root[data-theme="dark"] .bg-white{background-color:var(--surface)!important}
+:root[data-theme="dark"] .bg-gray-50,:root[data-theme="dark"] .bg-gray-100{background-color:var(--bg)!important}
+:root[data-theme="dark"] .text-gray-900,:root[data-theme="dark"] .text-gray-800,:root[data-theme="dark"] .text-gray-700{color:var(--text)!important}
+:root[data-theme="dark"] .text-gray-600,:root[data-theme="dark"] .text-gray-500,:root[data-theme="dark"] .text-gray-400{color:var(--muted)!important}
+:root[data-theme="dark"] .border-gray-100,:root[data-theme="dark"] .border-gray-200,:root[data-theme="dark"] .border-gray-300{border-color:var(--border)!important}
+:root[data-theme="dark"] .bg-blue-50,:root[data-theme="dark"] .bg-indigo-50,:root[data-theme="dark"] .bg-emerald-50,:root[data-theme="dark"] .bg-green-50,:root[data-theme="dark"] .bg-amber-50,:root[data-theme="dark"] .bg-red-50,:root[data-theme="dark"] .bg-purple-50{background-color:var(--brand-50)!important}
+:root[data-theme="dark"] .bg-blue-100,:root[data-theme="dark"] .bg-indigo-100,:root[data-theme="dark"] .bg-green-100,:root[data-theme="dark"] .bg-emerald-100,:root[data-theme="dark"] .bg-amber-100,:root[data-theme="dark"] .bg-red-100,:root[data-theme="dark"] .bg-purple-100{background-color:color-mix(in srgb,var(--brand) 22%,var(--surface))!important}
+:root[data-theme="dark"] .hover\:bg-gray-50:hover,:root[data-theme="dark"] .hover\:bg-gray-100:hover,:root[data-theme="dark"] .hover\:bg-indigo-50:hover{background-color:var(--brand-50)!important}
+:root[data-theme="dark"] .hover\:text-gray-900:hover,:root[data-theme="dark"] .hover\:text-gray-800:hover{color:var(--text)!important}
+:root[data-theme="dark"] ::placeholder{color:var(--muted)}
+.gf-card:hover{border-color:color-mix(in srgb,var(--brand) 35%,var(--border))}
+
 @media print{
   .gf-print-hide{display:none!important}
   .gf-card{box-shadow:none!important;border:none!important}
@@ -168,6 +184,11 @@ h1,h2,h3,.gf-display{font-family:Poppins,Inter,sans-serif}
 
 .gf-float{animation:gf-float 3.2s ease-in-out infinite}
 @keyframes gf-float{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}
+
+/* Hamburger visibility must beat .gf-btn-ghost display (unlayered CSS wins
+   over Tailwind's layered lg:hidden) — govern it with a media query instead. */
+.gf-hamburger{display:inline-flex}
+@media (min-width:1024px){.gf-hamburger{display:none!important}}
 
 /* UI-2 dashboard chrome */
 .gf-shake{animation:gf-shake .35s}

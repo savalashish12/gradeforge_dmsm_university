@@ -98,7 +98,7 @@ export default function OnboardingWizard({
   const tour = TOUR[role] ?? TOUR.student;
 
   return (
-    <div className="min-h-screen" style={{ background: "#faf8ff", display: "flex", alignItems: "center", justifyContent: "center", padding: "2rem 1rem" }}>
+    <div className="min-h-screen" style={{ background: "var(--bg)", display: "flex", alignItems: "center", justifyContent: "center", padding: "2rem 1rem" }}>
       <main className="gf-card" style={{ width: "100%", maxWidth: 560, padding: "2rem", boxShadow: "0 20px 50px rgba(15,23,42,0.08)" }}>
         <LogoLockup size={32} />
         {/* Stepper (kit) */}
@@ -138,7 +138,7 @@ export default function OnboardingWizard({
                     className="text-sm text-left"
                     style={{
                       border: divisionId === d.id ? "2px solid #0058bd" : "1px solid #e5e7eb",
-                      background: divisionId === d.id ? "#eff6ff" : "#fff",
+                      background: divisionId === d.id ? "var(--brand-50)" : "#fff",
                       borderRadius: "0.8rem",
                       padding: "0.7rem 1rem",
                       fontWeight: divisionId === d.id ? 600 : 400,
@@ -165,7 +165,7 @@ export default function OnboardingWizard({
                 { v: inapp, set: setInapp, t: "In-app notifications", s: "Eval published, marks entered, assignments — inside your dashboard." },
                 { v: emailOpt, set: setEmailOpt, t: "Email notifications", s: "Same alerts mirrored to your inbox (verification required)." },
               ].map((o) => (
-                <label key={o.t} className="gf-row mt-2" style={{ gap: "0.75rem", background: "#f8fafc", borderRadius: "0.8rem", padding: "0.8rem 1rem", cursor: "pointer", justifyContent: "space-between" }}>
+                <label key={o.t} className="gf-row mt-2" style={{ gap: "0.75rem", background: "var(--bg)", borderRadius: "0.8rem", padding: "0.8rem 1rem", cursor: "pointer", justifyContent: "space-between" }}>
                   <span>
                     <span className="text-xs text-gray-500">{o.s}</span>
                   </span>
@@ -183,7 +183,7 @@ export default function OnboardingWizard({
             <>
               <h1 className="text-xl font-bold tracking-tight">Your dashboard tour</h1>
               <p className="text-sm text-gray-500 mt-1 mb-4">Card {tourIdx + 1} of {tour.length} — what lives where.</p>
-              <div style={{ background: "#eff6ff", border: "1px solid #bfdbfe", borderRadius: "0.9rem", padding: "1.25rem" }}>
+              <div style={{ background: "var(--brand-50)", border: "1px solid #bfdbfe", borderRadius: "0.9rem", padding: "1.25rem" }}>
                 <div className="text-base font-bold flex items-center gap-2" style={{ color: "#1d4ed8" }}>
                   <Icon name={(TOUR_ICONS[role] ?? TOUR_ICONS.student)[tourIdx] ?? "overview"} size={20} /> {tour[tourIdx].t}
                 </div>

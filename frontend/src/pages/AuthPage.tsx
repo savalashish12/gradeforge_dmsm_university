@@ -437,7 +437,7 @@ function RegisterView({ onMode, onHome }: { onMode: (m: "login" | "register") =>
   ];
 
   return (
-    <div className="min-h-screen" style={{ display: "flex", flexDirection: "column", background: "#faf8ff", paddingBlock: "2rem" }}>
+    <div className="min-h-screen" style={{ display: "flex", flexDirection: "column", background: "var(--bg)", paddingBlock: "2rem" }}>
       <div style={{ width: "100%", maxWidth: 1180, marginInline: "auto", paddingInline: "clamp(1rem, 4vw, 2rem)", display: "flex", flexDirection: "column", alignItems: "center" }}>
         <button onClick={onHome} aria-label="Back to home" style={{ marginBottom: "1.5rem" }}>
           <LogoLockup size={34} />
@@ -447,7 +447,7 @@ function RegisterView({ onMode, onHome }: { onMode: (m: "login" | "register") =>
           <div className="gf-split" style={{ gap: "1.5rem", alignItems: "stretch" }}>
             {/* Left: onboarding pipeline */}
             <div style={{ flex: "4", display: "flex", flexDirection: "column", gap: "0.9rem" }}>
-              <div style={{ background: "#eef2ff", borderRadius: "0.9rem", padding: "1.1rem 1.2rem" }}>
+              <div style={{ background: "var(--brand-50)", borderRadius: "0.9rem", padding: "1.1rem 1.2rem" }}>
                 <div className="gf-row" style={{ justifyContent: "space-between" }}>
                   <span className="text-[11px] font-semibold uppercase tracking-wider text-blue-700">Onboarding Ledger</span>
                   <span className="text-[11px] font-semibold" style={{ background: "#dbeafe", color: "#1e40af", borderRadius: 999, padding: "0.2rem 0.7rem" }}>
@@ -461,7 +461,7 @@ function RegisterView({ onMode, onHome }: { onMode: (m: "login" | "register") =>
                 </div>
               </div>
 
-              <div style={{ background: "#f8fafc", borderRadius: "0.9rem", padding: "1.1rem 1.2rem", display: "flex", flexDirection: "column", gap: "0.9rem" }}>
+              <div style={{ background: "var(--bg)", borderRadius: "0.9rem", padding: "1.1rem 1.2rem", display: "flex", flexDirection: "column", gap: "0.9rem" }}>
                 {milestones.map((m) => (
                   <div key={m.n} className="gf-row" style={{ gap: "0.7rem", alignItems: "flex-start", opacity: m.active ? 1 : 0.55 }}>
                     <span
@@ -481,9 +481,9 @@ function RegisterView({ onMode, onHome }: { onMode: (m: "login" | "register") =>
                 ))}
               </div>
 
-              <div style={{ background: "#eff6ff", borderRadius: "0.9rem", padding: "1.1rem 1.2rem" }}>
+              <div style={{ background: "var(--brand-50)", borderRadius: "0.9rem", padding: "1.1rem 1.2rem" }}>
                 <p className="text-[11px] font-semibold uppercase tracking-wider text-blue-700">Institutional Registry</p>
-                <img src={registerPipeline} alt="Onboarding pipeline illustration" width={480} height={360} loading="lazy" style={{ width: "100%", aspectRatio: "4/3", objectFit: "contain", background: "#eef2ff", borderRadius: "0.7rem", marginTop: "0.7rem", display: "block" }} />
+                <img src={registerPipeline} alt="Onboarding pipeline illustration" width={480} height={360} loading="lazy" style={{ width: "100%", aspectRatio: "4/3", objectFit: "contain", background: "var(--brand-50)", borderRadius: "0.7rem", marginTop: "0.7rem", display: "block" }} />
                 <p className="text-sm text-gray-600 mt-2" style={{ lineHeight: 1.6 }}>
                   Your account is created inside your <strong className="text-gray-900">institution's isolated registry</strong>.
                   Grades, attendance, and submissions stay within it.
@@ -521,7 +521,7 @@ function RegisterView({ onMode, onHome }: { onMode: (m: "login" | "register") =>
                     <div className="gf-row" style={{ justifyContent: "space-between" }}>
                       <span className="text-sm font-semibold" style={{ color: role === r.key ? "#1d4ed8" : "#0f172a" }}>{r.title}</span>
                       <span style={{ width: 14, height: 14, borderRadius: "50%", background: role === r.key ? "#2563eb" : "#cbd5e1", display: "inline-flex", alignItems: "center", justifyContent: "center" }}>
-                        {role === r.key && <span style={{ width: 6, height: 6, borderRadius: "50%", background: "#fff" }} />}
+                        {role === r.key && <span style={{ width: 6, height: 6, borderRadius: "50%", background: "var(--surface)" }} />}
                       </span>
                     </div>
                     <div className="text-[11px] text-gray-400 mt-0.5">{r.sub}</div>
@@ -557,7 +557,7 @@ function RegisterView({ onMode, onHome }: { onMode: (m: "login" | "register") =>
 
                 <div>
                   <label className="text-xs font-semibold text-gray-700 block mb-1">Institution</label>
-                  <div className={inputCls} style={{ background: "#f8fafc", color: "#334155" }}>{institutionName}</div>
+                  <div className={inputCls} style={{ background: "var(--bg)", color: "#334155" }}>{institutionName}</div>
                   <p className="text-[11px] text-gray-400 mt-1">Single-university deployment (DMSM University).</p>
                 </div>
 
@@ -621,7 +621,7 @@ function RegisterView({ onMode, onHome }: { onMode: (m: "login" | "register") =>
                 </div>
 
                 {/* Strength meter (kit PasswordMeter) */}
-                <div style={{ background: "#f8fafc", borderRadius: "0.8rem", padding: "0.8rem 1rem" }}>
+                <div style={{ background: "var(--bg)", borderRadius: "0.8rem", padding: "0.8rem 1rem" }}>
                   <PasswordMeter password={password} />
                   <div className="gf-row text-[11px] text-gray-400 mt-2" style={{ gap: "1rem", flexWrap: "wrap" }}>
                     {[
@@ -646,7 +646,7 @@ function RegisterView({ onMode, onHome }: { onMode: (m: "login" | "register") =>
                 </>)}
 
                 {step === 3 && (<>
-                <div style={{ background: "#f8fafc", borderRadius: "0.8rem", padding: "0.8rem 1rem" }}>
+                <div style={{ background: "var(--bg)", borderRadius: "0.8rem", padding: "0.8rem 1rem" }}>
                   <p className="text-[11px] font-semibold uppercase tracking-wider text-gray-500 mb-1.5">3 · Review &amp; accept</p>
                   <div className="text-xs text-gray-700 space-y-1">
                     <div className="flex justify-between"><span className="text-gray-400">Role</span><span className="font-semibold">{REG_ROLES.find((r) => r.key === role)?.title ?? role}</span></div>

@@ -168,7 +168,7 @@ export default function ResetPasswordPage({
               />
             </div>
 
-            <div style={{ background: "#f8fafc", borderRadius: "0.8rem", padding: "0.8rem 1rem" }}>
+            <div style={{ background: "var(--bg)", borderRadius: "0.8rem", padding: "0.8rem 1rem" }}>
               <PasswordMeter password={password} />
               <div className="flex flex-wrap gap-x-4 gap-y-1 text-[11px] mt-2" style={{ color: "var(--muted)" }}>
                 {[

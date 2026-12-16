@@ -298,7 +298,7 @@ export default function DashShell({
               type="button"
               onClick={() => setDrawer(true)}
               aria-label="Open menu"
-              className="lg:hidden gf-btn-ghost"
+              className="gf-hamburger gf-btn-ghost"
               style={{ padding: ".45rem .55rem" }}
             >
               <Icon name="menu" size={18} />
@@ -322,21 +322,12 @@ export default function DashShell({
                 type="button"
                 onClick={() => setPaletteOpen(true)}
                 aria-label="Search pages (Ctrl+K)"
-                className="gf-input hidden sm:inline-flex items-center gap-2 text-xs"
-                style={{ padding: ".5rem .8rem", minWidth: 150, color: "var(--muted)" }}
+                className="gf-input inline-flex items-center gap-2 text-xs"
+                style={{ padding: ".5rem .8rem", minWidth: 44, color: "var(--muted)" }}
               >
                 <Icon name="search" size={14} />
-                <span className="flex-1 text-left">Search…</span>
-                <kbd className="text-[10px] font-bold px-1.5 py-0.5 rounded border" style={{ borderColor: "var(--border)", background: "var(--brand-50)", color: "var(--brand)" }}>Ctrl K</kbd>
-              </button>
-              <button
-                type="button"
-                aria-label="Search pages (Ctrl+K)"
-                className="sm:hidden gf-btn-ghost"
-                style={{ padding: ".45rem .55rem" }}
-                onClick={() => setPaletteOpen(true)}
-              >
-                <Icon name="search" size={17} />
+                <span className="hidden sm:inline flex-1 text-left">Search…</span>
+                <kbd className="hidden md:inline text-[10px] font-bold px-1.5 py-0.5 rounded border" style={{ borderColor: "var(--border)", background: "var(--brand-50)", color: "var(--brand)" }}>Ctrl K</kbd>
               </button>
               <span className="hidden xl:inline-flex text-[11px] font-semibold px-2.5 py-1 rounded-full border whitespace-nowrap" style={{ borderColor: "var(--border)", color: "var(--muted)", background: "var(--surface)" }}>
                 AY 2026-27

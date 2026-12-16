@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../lib/api";
 import { useStore } from "../store";
 import NotificationBell from "../components/NotificationBell.tsx";
-import { FilterChips, WingBadge } from "../components/ui";
+import { FilterChips, StatCard, WingBadge } from "../components/ui";
 import { INSTITUTE_TABS, type InstituteTab } from "../lib/instituteTabs";
 
 const inputCls = "border rounded-lg px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-blue-500";
@@ -152,6 +152,11 @@ function Courses({ token, qc }: { token: string; qc: ReturnType<typeof useQueryC
   return (
     <>
       <div className="bg-blue-50 border border-blue-100 rounded-2xl p-3 text-xs text-blue-800">DMSM hierarchy: <b>Junior</b> = annual (11th/12th). <b>UG/PG</b> = semester-based. Set wing + term type per programme.</div>
+      <div className="grid grid-cols-3 gap-3" aria-label="Programmes per wing">
+        <StatCard label="Junior College" value={`${rows.filter((c: any) => c.wing === "junior").length} programme(s)`} hint="Annual term" />
+        <StatCard label="Undergraduate" value={`${rows.filter((c: any) => c.wing === "ug").length} programme(s)`} hint="Semester term" />
+        <StatCard label="Postgraduate" value={`${rows.filter((c: any) => c.wing === "pg").length} programme(s)`} hint="Semester term" />
+      </div>
       <form onSubmit={create} className="bg-white border rounded-2xl p-4 shadow-xs flex gap-3 items-end flex-wrap">
         <Field label="Programme name" value={name} onChange={(ev) => setName(ev.target.value)} placeholder="BSc CS / MCA / HSC Science" />
         <Field label="Code" value={code} onChange={(ev) => setCode(ev.target.value)} placeholder="BSC-CS" />

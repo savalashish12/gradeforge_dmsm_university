@@ -57,7 +57,7 @@ function RecentEvals({ token }: { token: string }) {
       ) : (
         <div className="space-y-2">
           {recent.map((s) => (
-            <div key={s.id} className="gf-row text-xs" style={{ justifyContent: "space-between", background: "#f8fafc", borderRadius: "0.7rem", padding: "0.6rem 0.8rem" }}>
+            <div key={s.id} className="gf-row text-xs" style={{ justifyContent: "space-between", background: "var(--bg)", borderRadius: "0.7rem", padding: "0.6rem 0.8rem" }}>
               <span className="font-medium text-gray-900 truncate">{s.assignment_name}</span>
               <span className="gf-row" style={{ gap: "0.4rem" }}>
                 {s.evaluation?.flagged && (
@@ -94,7 +94,7 @@ function SubjectCards({ token }: { token: string }) {
       ) : (
         <div className="grid grid-cols-1 gap-2">
           {myPairs.map((p: any) => (
-            <div key={p.id} className="gf-row text-xs" style={{ justifyContent: "space-between", background: "#f8fafc", borderRadius: "0.7rem", padding: "0.6rem 0.8rem" }}>
+            <div key={p.id} className="gf-row text-xs" style={{ justifyContent: "space-between", background: "var(--bg)", borderRadius: "0.7rem", padding: "0.6rem 0.8rem" }}>
               <span>
                 <span className="font-semibold text-gray-900 block">{p.subject_name}</span>
                 <span className="text-gray-500">{p.teacher_name} · {p.division_name}</span>

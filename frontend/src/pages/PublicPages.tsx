@@ -10,7 +10,7 @@ import {
 import { Icon } from "../lib/icons";
 import { useUrlTab } from "../lib/useUrlTab";
 import { MAPS_URL, SITE, SOCIAL_LINKS } from "../lib/siteConfig";
-import wingJunior from "../assets/wing-junior.webp.png";
+import wingJunior from "../assets/wing-junior.webp";
 import wingUg from "../assets/wing-ug.webp.webp";
 import wingPg from "../assets/wing-pg.webp.webp";
 import featurePlacement from "../assets/feature-placement.webp.webp";
@@ -384,7 +384,7 @@ export function FeaturesPage(props: Props) {
           <p className="text-sm mt-1" style={{ color: "#C7D2FE" }}>Students start instantly. Staff accounts activate after approval.</p>
         </div>
         <div className="flex gap-2 flex-wrap">
-          <button type="button" className="gf-btn-primary nudge" style={{ background: "#fff", color: "var(--brand)" }} onClick={() => navigate("/register")}>Register <span className="icon" aria-hidden="true">→</span></button>
+          <button type="button" className="gf-btn-primary nudge" style={{ background: "var(--surface)", color: "var(--brand)" }} onClick={() => navigate("/register")}>Register <span className="icon" aria-hidden="true">→</span></button>
           <button type="button" className="gf-btn-ghost" style={{ borderColor: "rgba(255,255,255,.5)", color: "#fff", background: "transparent" }} onClick={props.onSignIn}>Sign in</button>
         </div>
       </section>

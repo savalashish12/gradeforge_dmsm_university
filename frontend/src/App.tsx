@@ -47,6 +47,9 @@ function useMe() {
     queryKey: ["me", token],
     queryFn: () => api("/auth/me", token ?? ""),
     enabled: !!token,
+    // Fail fast: a stale persisted token must redirect to login immediately,
+    // not sit in React Query's retry backoff showing a blank loader.
+    retry: false,
   });
   return { token, ...q };
 }
@@ -55,14 +58,24 @@ function RequireRole({ allowed, base, children }: { allowed: string[]; base: str
   const { token, data: me, isLoading, isError } = useMe();
   const navigate = useNavigate();
   const qc = useQueryClient();
+  const logout = useStore((s) => s.logout);
   const [onboardedDone, setOnboardedDone] = useState(false);
 
   useEffect(() => {
     if (!token) navigate("/login", { replace: true });
   }, [token, navigate]);
 
+  // Stale persisted token (other browser / after reseed): /auth/me keeps
+  // returning 401 — clear the session and go to login instead of spinning.
+  useEffect(() => {
+    if (isError) {
+      logout();
+      navigate("/login", { replace: true });
+    }
+  }, [isError, logout, navigate]);
+
   if (!token || isLoading) return <LoadingScreen />;
-  if (isError || !me) return <LoadingScreen />;
+  if (isError || !me) return null;
   if (!canAccess(me.role, allowed)) return <Navigate to={homeForRole(me.role)} replace />;
   if (!me.onboarded_at && !onboardedDone) {
     return (

@@ -5,12 +5,12 @@ import { api } from "../lib/api";
 import SiteHeader from "../components/SiteHeader";
 import SiteFooter from "../components/SiteFooter";
 import {
-  Accordion, CountdownRing, FeatureCard, KpiCard, LiveStatus, ProgressBar,
+  Accordion, CountdownRing, FeatureCard, KpiCard, ProgressBar,
   SegmentedControl, Skeleton, Stepper,
 } from "../components/ui";
 import { Icon } from "../lib/icons";
-import heroCampus from "../assets/hero-campus.webp.png";
-import wingJunior from "../assets/wing-junior.webp.png";
+import heroCampus from "../assets/hero-campus.webp";
+import wingJunior from "../assets/wing-junior.webp";
 import wingUg from "../assets/wing-ug.webp.webp";
 import wingPg from "../assets/wing-pg.webp.webp";
 import portalStudent from "../assets/portal-student.png";
@@ -177,7 +177,6 @@ export default function Home({
   const [simTab, setSimTab] = useState<"attendance" | "evaluation" | "risk">("attendance");
   const sim = useSimKey();
   const [simAnchor] = useState(() => Date.now());
-  const online = health.data?.status === "ok";
 
   const codesFor = (wing: string): string[] => {
     const list = ((catalog.data?.programmes ?? []) as any[])
@@ -218,17 +217,7 @@ export default function Home({
               </div>
 
               <div className="gf-hero-art" style={{ minHeight: 320 }}>
-                <img src={heroCampus} alt="DMSM University campus" width={900} height={640} style={{ width: "100%", height: "100%", objectFit: "cover", display: "block", aspectRatio: "4/3" }} />
-                <span className="gf-float-card" style={{ top: 16, left: 16 }}>
-                  <LiveStatus label={online ? "System online" : "Degraded"} />
-                </span>
-                <div className="gf-float-card" style={{ bottom: 16, right: 16, maxWidth: 300 }}>
-                  <div className="flex items-center justify-between gap-3">
-                    <span className="text-xs font-semibold">Sample evaluation</span>
-                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full" style={{ background: "var(--brand-50)", color: "var(--brand)" }}>Simulation</span>
-                  </div>
-                  <p className="text-[11px] mt-1" style={{ color: "var(--muted)" }}>DBMS Assignment 2 · Run 1: 91 · Run 2: 89 · Δ within 8 → published with reasons</p>
-                </div>
+                <img src={heroCampus} alt="DMSM University campus" width={900} height={900} style={{ width: "100%", height: 340, objectFit: "contain", padding: "1.5rem", display: "block" }} />
               </div>
             </div>
           </div>
@@ -256,11 +245,11 @@ export default function Home({
           <div className="grid md:grid-cols-3 gap-4">
             {WINGS.map((w) => (
               <Reveal key={w.key}>
-                <article className="gf-card is-interactive overflow-hidden">
-                  <div className="gf-img-zoom">
-                    <img src={w.img} alt={w.imgAlt} width={640} height={420} loading="lazy" style={{ width: "100%", aspectRatio: "3/2", objectFit: "cover", display: "block" }} />
+                <article className="gf-card is-interactive overflow-hidden h-full flex flex-col">
+                  <div className="gf-img-zoom" style={{ height: 208, background: "#fff" }}>
+                    <img src={w.img} alt={w.imgAlt} width={640} height={420} loading="lazy" style={{ width: "100%", height: "100%", objectFit: w.key === "junior" ? "contain" : "cover", display: "block", padding: w.key === "junior" ? "0.75rem" : 0 }} />
                   </div>
-                  <div className="p-5">
+                  <div className="p-5 flex flex-col flex-1">
                     <div className="flex items-center justify-between gap-2">
                       <h3 className="font-semibold flex items-center gap-2"><Icon name={w.icon} size={18} /> {w.title}</h3>
                       <span className="text-[10px] font-bold px-2 py-0.5 rounded-full" style={{ background: "var(--brand-50)", color: "var(--brand)" }}>{w.term}</span>
@@ -275,7 +264,7 @@ export default function Home({
                         ))
                       )}
                     </div>
-                    <button type="button" className="gf-footer-link text-sm font-semibold mt-4 inline-flex items-center gap-1" onClick={() => navigate("/academics")}>
+                    <button type="button" className="gf-footer-link text-sm font-semibold mt-auto pt-4 inline-flex items-center gap-1" onClick={() => navigate("/academics")}>
                       Explore programmes <Icon name="arrowRight" size={14} />
                     </button>
                   </div>
@@ -447,8 +436,8 @@ export default function Home({
             {PORTALS.map((p) => (
               <Reveal key={p.title}>
                 <article className="gf-card is-interactive overflow-hidden h-full flex flex-col">
-                  <div className="gf-img-zoom">
-                    <img src={p.img} alt={p.alt} width={640} height={420} loading="lazy" style={{ width: "100%", aspectRatio: "16/10", objectFit: "cover", display: "block" }} />
+                  <div className="flex items-center justify-center" style={{ height: 208, padding: "1rem", background: "var(--brand-50)" }}>
+                    <img src={p.img} alt={p.alt} width={560} height={360} loading="lazy" style={{ width: "auto", height: "100%", maxWidth: "100%", objectFit: "contain", display: "block" }} />
                   </div>
                   <div className="p-5 flex flex-col flex-1">
                     <h3 className="font-semibold text-lg">{p.title}</h3>
@@ -465,7 +454,7 @@ export default function Home({
 
         {/* 9. FAQ */}
         <section aria-labelledby="faq-heading" style={{ background: "var(--surface)", borderTop: "1px solid var(--border)" }}>
-          <div className="gf-container gf-section" style={{ maxWidth: 860 }}>
+          <div className="gf-container gf-section" style={{ maxWidth: 860, marginInline: "auto" }}>
             <Reveal>
               <div className="text-center mb-8">
                 <span className="gf-eyebrow">Questions</span>
@@ -487,7 +476,7 @@ export default function Home({
               <p className="text-sm mt-2" style={{ color: "#E0E7FF" }}>Students sign in instantly; teacher and HOD accounts are activated after a quick admin approval.</p>
             </div>
             <div className="gf-row" style={{ flexWrap: "wrap" }}>
-              <button onClick={onRegister} className="gf-btn-primary nudge" style={{ background: "#fff", color: "var(--brand)" }}>
+              <button onClick={onRegister} className="gf-btn-primary nudge" style={{ background: "var(--surface)", color: "var(--brand)" }}>
                 Register <span className="icon" aria-hidden="true">→</span>
               </button>
               <button onClick={onSignIn} className="gf-btn-ghost" style={{ borderColor: "rgba(255,255,255,.5)", color: "#fff", background: "transparent" }}>

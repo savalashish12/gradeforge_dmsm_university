@@ -323,7 +323,7 @@ export default function Gradebook({ token }: { token: string }) {
             ) : (
               <div className="space-y-1.5">
                 {changelog.map((c: any) => (
-                  <div key={c.id} className="text-xs text-gray-600 gf-row" style={{ justifyContent: "space-between", background: "#f8fafc", borderRadius: "0.7rem", padding: "0.55rem 0.8rem" }}>
+                  <div key={c.id} className="text-xs text-gray-600 gf-row" style={{ justifyContent: "space-between", background: "var(--bg)", borderRadius: "0.7rem", padding: "0.55rem 0.8rem" }}>
                     <span>
                       <span className="font-semibold text-gray-900">{c.student_name}</span>
                       {" · "}{c.component_name}

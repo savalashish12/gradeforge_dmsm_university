@@ -185,7 +185,7 @@ export default function ProfilePage({ token }: { token: string }) {
   return (
     <div>
       <h1 className="text-xl font-bold text-gray-900">Profile & Settings</h1>
-      <div className="gf-row mt-3" style={{ gap: "0.4rem", background: "#eef2ff", borderRadius: "0.8rem", padding: 4 }}>
+      <div className="gf-row mt-3" style={{ gap: "0.4rem", background: "var(--brand-50)", borderRadius: "0.8rem", padding: 4 }}>
         {TABS.map((t) => (
           <button
             key={t}
@@ -259,9 +259,9 @@ export default function ProfilePage({ token }: { token: string }) {
               <button onClick={setup2fa} className="gf-btn-ghost" style={{ alignSelf: "flex-start" }}>Set up 2FA →</button>
             )}
             {twofaSecret && (
-              <div className="text-xs" style={{ background: "#f8fafc", borderRadius: "0.8rem", padding: "0.9rem 1rem", display: "flex", flexDirection: "column", gap: "0.5rem" }}>
+              <div className="text-xs" style={{ background: "var(--bg)", borderRadius: "0.8rem", padding: "0.9rem 1rem", display: "flex", flexDirection: "column", gap: "0.5rem" }}>
                 <p className="text-gray-600">1. Add this secret to your authenticator app (Google/Microsoft Authenticator, 1Password…):</p>
-                <code style={{ fontFamily: "monospace", background: "#fff", border: "1px solid #e5e7eb", borderRadius: "0.5rem", padding: "0.5rem 0.7rem", wordBreak: "break-all" }}>{twofaSecret}</code>
+                <code style={{ fontFamily: "monospace", background: "var(--surface)", border: "1px solid #e5e7eb", borderRadius: "0.5rem", padding: "0.5rem 0.7rem", wordBreak: "break-all" }}>{twofaSecret}</code>
                 <p className="text-gray-400" style={{ wordBreak: "break-all" }}>URI: {twofaUri}</p>
                 <p className="text-gray-600">2. Enter the current 6-digit code:</p>
                 <div className="gf-row" style={{ gap: "0.5rem", alignItems: "flex-start" }}>
@@ -294,7 +294,7 @@ export default function ProfilePage({ token }: { token: string }) {
           <h2 className="text-sm font-bold mt-2">Notification preferences</h2>
           {prefs.isLoading && <p className="text-sm text-gray-400">Loading preferences…</p>}
           {PREF_ROWS.map((r) => (
-            <div key={r.k} className="gf-row" style={{ gap: "0.75rem", background: "#f8fafc", borderRadius: "0.8rem", padding: "0.8rem 1rem", justifyContent: "space-between" }}>
+            <div key={r.k} className="gf-row" style={{ gap: "0.75rem", background: "var(--bg)", borderRadius: "0.8rem", padding: "0.8rem 1rem", justifyContent: "space-between" }}>
               <span>
                 <span className="text-xs text-gray-500">{r.s}</span>
               </span>

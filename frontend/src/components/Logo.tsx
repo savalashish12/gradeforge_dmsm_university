@@ -51,7 +51,7 @@ export function LogoLockup({ size = 32, light = false }: { size?: number; light?
       <Logo size={size} />
       <span
         className="gf-display"
-        style={{ fontWeight: 800, fontSize: size * 0.56, letterSpacing: "-0.02em", color: light ? "#fff" : "#131a33" }}
+        style={{ fontWeight: 800, fontSize: size * 0.56, letterSpacing: "-0.02em", color: light ? "#fff" : "var(--text)" }}
       >
         GradeForge
       </span>

@@ -10,8 +10,9 @@ export async function api(path: string, token?: string, init?: RequestInit) {
     },
   });
   // UI-2: a 401 on an authenticated call notifies the dashboard shell, which
-  // shows a "session expired" modal (login itself excluded). No hard redirect.
-  if (res.status === 401 && token && !path.startsWith("/auth/login")) {
+  // shows a "session expired" modal (login excluded; /auth/me failures are
+  // handled by RequireRole, which clears stale persisted tokens -> login).
+  if (res.status === 401 && token && !path.startsWith("/auth/login") && !path.startsWith("/auth/me")) {
     window.dispatchEvent(new CustomEvent("gf:unauthorized"));
   }
   if (!res.ok) throw new Error(`${res.status} ${await res.text()}`);

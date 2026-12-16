@@ -41,7 +41,7 @@ function HealthCard({ token }: { token: string }) {
           { l: "Admins", v: byRole("admin") },
           { l: "Deactivated", v: inactive },
         ].map((c) => (
-          <div key={c.l} style={{ background: "#f8fafc", borderRadius: "0.7rem", padding: "0.6rem" }}>
+          <div key={c.l} style={{ background: "var(--bg)", borderRadius: "0.7rem", padding: "0.6rem" }}>
             <div className="text-lg font-bold text-gray-900">{users.data ? c.v : "…"}</div>
             <div className="text-[11px] text-gray-500">{c.l}</div>
           </div>
