@@ -4,6 +4,10 @@ import { api } from "../lib/api";
 import { LogoLockup } from "../components/Logo";
 import { AlertBanner, Spinner, Stepper, Switch } from "../components/ui";
 import { Icon } from "../lib/icons";
+import tourAttendance from "../assets/maroon/tour-attendance.webp";
+import tourAssignments from "../assets/maroon/tour-assignments.webp";
+import tourMarks from "../assets/maroon/tour-marks.webp";
+import tourPerformance from "../assets/maroon/tour-performance.webp";
 
 const TOUR_ICONS: Record<string, string[]> = {
   student: ["assignments", "attendance", "marks"],
@@ -184,6 +188,7 @@ export default function OnboardingWizard({
               <h1 className="text-xl font-bold tracking-tight">Your dashboard tour</h1>
               <p className="text-sm text-gray-500 mt-1 mb-4">Card {tourIdx + 1} of {tour.length} — what lives where.</p>
               <div style={{ background: "var(--brand-50)", border: "1px solid #bfdbfe", borderRadius: "0.9rem", padding: "1.25rem" }}>
+                {(() => { const tt = tour[tourIdx].t.toLowerCase(); const im = tt.includes("attendance") ? tourAttendance : tt.includes("mark") ? tourMarks : tt.includes("perform") ? tourPerformance : tourAssignments; return <img src={im} alt="" width={600} height={450} loading="lazy" className="w-full rounded-xl mb-3" style={{ height: 150, objectFit: "cover" }} />; })()}
                 <div className="text-base font-bold flex items-center gap-2" style={{ color: "#1d4ed8" }}>
                   <Icon name={(TOUR_ICONS[role] ?? TOUR_ICONS.student)[tourIdx] ?? "overview"} size={20} /> {tour[tourIdx].t}
                 </div>

@@ -354,7 +354,7 @@ export default function DashShell({
           </div>
         </div>
 
-        <div className="flex-1 w-full max-w-[1440px] mx-auto px-4 md:px-6 py-5 pb-24 lg:pb-8 space-y-5 gf-main-content">
+        <div className="flex-1 w-full px-4 sm:px-6 md:px-10 lg:px-12 xl:px-16 2xl:px-24 py-5 pb-24 lg:pb-8 space-y-5 gf-main-content">
           {healthSettled && !online && (
             <AlertBanner
               tone="error"
@@ -370,7 +370,7 @@ export default function DashShell({
 
         {/* Slim footer */}
         <footer className="border-t mt-auto" style={{ borderColor: "var(--border)", color: "var(--muted)" }}>
-          <div className="max-w-[1440px] mx-auto px-4 md:px-6 py-2.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px]">
+          <div className="w-full px-4 sm:px-6 md:px-10 lg:px-12 xl:px-16 2xl:px-24 py-2.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px]">
             <span>{footer}</span>
             <span className="inline-flex items-center gap-1.5 font-medium">
               <span className="live-dot" style={{ background: online ? "var(--ok)" : "var(--danger)" }} aria-hidden="true" />

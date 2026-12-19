@@ -115,6 +115,7 @@ const LUCIDE: Record<string, LucideIcon> = {
   qrCode: QrCode,
   scanLine: ScanLine,
   keyRound: KeyRound,
+  gradCap: GraduationCap,
 };
 
 const BRANDS: Record<string, IconDefinition> = {

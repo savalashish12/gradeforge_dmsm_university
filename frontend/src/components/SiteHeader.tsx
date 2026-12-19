@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { api } from "../lib/api";
 import { SITE } from "../lib/siteConfig";
-import { LogoLockup } from "./Logo";
+import lockupCollege from "../assets/maroon/lockup-compact-white.svg";
 import ThemeToggle from "./ThemeToggle";
 import LanguageSwitcher from "./LanguageSwitcher";
 import { CommandPalette, Drawer, LiveStatus, Tooltip, type CommandItem } from "./ui";
@@ -133,26 +133,27 @@ export default function SiteHeader({
       </div>
 
       {/* Main bar */}
-      <div className={`glass-header ${scrolled ? "is-scrolled" : ""}`}>
+      <div className={`glass-header ${scrolled ? "is-scrolled" : ""}`} style={{ background: "linear-gradient(90deg,#6B0F2A 0%,#650018 60%,#7A122E 100%)", borderBottom: "1px solid rgba(255,255,255,.14)" }}>
         <div className="gf-container flex items-center justify-between gap-3" style={{ minHeight: 64 }}>
           <button onClick={onHome} aria-label="GradeForge home" className="flex items-center gap-2.5 shrink-0 text-left">
-            <LogoLockup size={32} />
-            <span className="hidden sm:block leading-tight">
-              <span className="block text-[10px] font-semibold uppercase tracking-wide" style={{ color: "var(--muted)" }}>
-                {SITE.university}
-              </span>
-            </span>
+            <img src={lockupCollege} alt="D.M.S. Mandal's College, Belagavi" width={489} height={116} style={{ height: 38, width: "auto", display: "block" }} />
           </button>
+          <span className="hidden 2xl:block leading-tight text-left min-w-0" style={{ borderLeft: "1px solid rgba(255,255,255,.25)", paddingLeft: 14 }}>
+            <span className="block text-[10px] font-semibold tracking-wide" style={{ color: "#F3B8C6" }}>Dakshin Maharashtra Shikshan Mandal&apos;s</span>
+            <span className="block text-[13px] font-bold text-white leading-snug" style={{ maxWidth: 300 }}>
+              College of Junior, Undergraduate &amp; Postgraduate Studies
+            </span>
+          </span>
 
-          <nav className="hidden lg:flex items-center gap-1" aria-label="Primary">
+          <nav className="hidden lg:flex items-center gap-5" aria-label="Primary">
             {NAV.map((n) => (
               <button
                 key={n.key}
                 type="button"
                 onClick={n.action}
                 aria-current={isActive(n.path) ? "page" : undefined}
-                className={`nav-link text-sm font-medium px-3 py-2 ${isActive(n.path) ? "is-active" : ""}`}
-                style={{ color: isActive(n.path) ? "var(--brand)" : "var(--muted)" }}
+                className={`nav-link whitespace-nowrap text-sm font-medium px-1 py-2 ${isActive(n.path) ? "is-active" : ""}`}
+                style={{ color: isActive(n.path) ? "#E75B78" : "rgba(255,255,255,.85)" }}
               >
                 {n.label}
               </button>
@@ -164,18 +165,19 @@ export default function SiteHeader({
               type="button"
               onClick={() => setPaletteOpen(true)}
               aria-label="Open command palette (Ctrl+K)"
-              className="gf-input inline-flex items-center gap-2 text-xs"
-              style={{ padding: ".5rem .8rem", minWidth: 168, color: "var(--muted)" }}
+              className="gf-input inline-flex items-center gap-2 text-xs whitespace-nowrap"
+              style={{ padding: ".5rem .8rem", minWidth: 150, color: "var(--muted)" }}
             >
               <Icon name="search" size={14} />
               <span className="flex-1 text-left">Search…</span>
               <kbd className="text-[10px] font-bold px-1.5 py-0.5 rounded border" style={{ borderColor: "var(--border)", background: "var(--brand-50)", color: "var(--brand)" }}>Ctrl K</kbd>
             </button>
-            <button type="button" onClick={onSignIn} className="gf-btn-ghost">{t("nav.signIn")}</button>
+            <button type="button" onClick={onSignIn} className="gf-btn-ghost whitespace-nowrap" style={{ borderColor: "rgba(255,255,255,.45)", color: "#fff", background: "transparent" }}>{t("nav.signIn")}</button>
             <button
               type="button"
               onClick={() => (onRegister ?? (() => navigate("/register")))()}
-              className="gf-btn-primary nudge"
+              className="gf-btn-primary nudge whitespace-nowrap"
+              style={{ background: "#E75B78", color: "#fff", borderColor: "transparent" }}
             >
               {t("nav.register")} <span className="icon" aria-hidden="true">→</span>
             </button>
@@ -186,7 +188,7 @@ export default function SiteHeader({
               type="button"
               aria-label="Search (Ctrl+K)"
               className="gf-btn-ghost"
-              style={{ padding: ".5rem .55rem" }}
+              style={{ padding: ".5rem .55rem", borderColor: "rgba(255,255,255,.4)", color: "#fff", background: "transparent" }}
               onClick={() => setPaletteOpen(true)}
             >
               <Icon name="search" size={18} />
@@ -196,7 +198,7 @@ export default function SiteHeader({
               aria-expanded={drawerOpen}
               aria-label={drawerOpen ? "Close menu" : "Open menu"}
               className={`gf-burger ${drawerOpen ? "is-open" : ""}`}
-              style={{ border: "1px solid var(--border)", borderRadius: 10, background: "var(--surface)", color: "var(--text)" }}
+              style={{ border: "1px solid rgba(255,255,255,.4)", borderRadius: 10, background: "rgba(255,255,255,.08)", color: "#fff" }}
               onClick={() => setDrawerOpen(!drawerOpen)}
             >
               <span /> <span /> <span />

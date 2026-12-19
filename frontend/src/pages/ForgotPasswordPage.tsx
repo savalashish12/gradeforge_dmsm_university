@@ -3,7 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { api } from "../lib/api";
 import StaticShell from "../components/StaticShell";
 import { AlertBanner, Countdown, Spinner } from "../components/ui";
-import { Icon } from "../lib/icons";
+import authReset from "../assets/maroon/auth-reset-password.webp";
 
 const inputCls =
   "w-full border border-gray-200 rounded-xl px-3.5 py-2.5 text-sm bg-gray-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition";
@@ -74,9 +74,7 @@ export default function ForgotPasswordPage({
     >
       <div className="gf-container" style={{ maxWidth: 460, paddingBlock: "3rem" }}>
         <main className={`gf-card ${shaking ? "gf-shake" : ""}`} style={{ padding: "2rem" }}>
-          <span className="inline-flex w-12 h-12 rounded-2xl items-center justify-center mb-4" style={{ background: "var(--brand-50)", color: "var(--brand)" }} aria-hidden="true">
-            <Icon name="mail" size={22} />
-          </span>
+<img src={authReset} alt="" width={600} height={450} loading="lazy" className="mb-4 rounded-2xl" style={{ height: 120, width: "auto", maxWidth: "100%", objectFit: "contain" }} />
           <h1 className="text-xl font-bold tracking-tight" style={{ color: "var(--text)" }}>Forgot password?</h1>
 
           {sent ? (

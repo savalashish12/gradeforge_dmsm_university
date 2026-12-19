@@ -4,6 +4,7 @@ import { api } from "../lib/api";
 import StaticShell from "../components/StaticShell";
 import { AlertBanner, PasswordMeter, Spinner } from "../components/ui";
 import { Icon } from "../lib/icons";
+import authSuccess from "../assets/maroon/auth-register-success.webp";
 
 const inputCls =
   "w-full border border-gray-200 rounded-xl px-3.5 py-2.5 text-sm bg-gray-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition";
@@ -94,9 +95,7 @@ export default function ResetPasswordPage({
       <StaticShell {...shellProps} breadcrumbs={[{ label: "Home", onClick: () => navigate("/") }, { label: "Reset password" }]}>
         <div className="gf-container" style={{ maxWidth: 460, paddingBlock: "3rem" }}>
           <main className="gf-card text-center gf-fade-in" style={{ padding: "2rem" }}>
-            <span className="inline-flex w-14 h-14 rounded-full items-center justify-center mb-3 mx-auto" style={{ background: "color-mix(in srgb, var(--ok) 14%, transparent)", color: "var(--ok)" }} aria-hidden="true">
-              <Icon name="ok" size={28} />
-            </span>
+<img src={authSuccess} alt="" width={600} height={450} className="mx-auto mb-3" style={{ height: 120, width: "auto", maxWidth: "100%", objectFit: "contain" }} />
             <h1 className="text-xl font-bold mt-1" style={{ color: "var(--text)" }}>Password updated</h1>
             <p className="text-sm mt-1" style={{ color: "var(--muted)" }}>Your password has been reset. Redirecting to sign in…</p>
           </main>

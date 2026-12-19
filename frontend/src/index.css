@@ -3,23 +3,23 @@
 
 @theme {
   --font-sans: "Inter", system-ui, "Segoe UI", Roboto, sans-serif;
-  --font-display: "Plus Jakarta Sans", "Inter", system-ui, sans-serif;
-  --color-brand-50: #eef4ff;
-  --color-brand-100: #dbe7ff;
-  --color-brand-200: #adc6ff;
-  --color-brand-500: #31439f;
-  --color-brand-600: #1e2a78;
-  --color-brand-700: #18225f;
-  --color-brand-900: #101736;
-  --color-accent-500: #f5a524;
-  --color-accent-100: #dce1ff;
+  --font-display: "Merriweather", Georgia, serif;
+  --color-brand-50: #fbe9ee;
+  --color-brand-100: #f6cfd9;
+  --color-brand-200: #eda9bc;
+  --color-brand-500: #8b1538;
+  --color-brand-600: #650018;
+  --color-brand-700: #4a0013;
+  --color-brand-900: #2e000b;
+  --color-accent-500: #e75b78;
+  --color-accent-100: #fbdfe6;
   --color-mint-500: #00855b;
   --color-mint-100: #d3f8e2;
-  --color-ink-900: #131a33;
-  --color-ink-500: #414754;
-  --color-canvas: #f7f8fc;
-  --color-primary: #1e2a78;
-  --color-accent: #f5a524;
+  --color-ink-900: #2a151b;
+  --color-ink-500: #5f4149;
+  --color-canvas: #fff8f1;
+  --color-primary: #650018;
+  --color-accent: #e75b78;
   --radius-2xl: 12px;
 }
 

@@ -4,19 +4,37 @@
    (hover/focus/dark) happens in later UI prompts. */
 
 :root{
-  --brand:#1E2A78; --brand-600:#2B3A9B; --brand-50:#EEF0FF; --accent:#F5A524;
-  --bg:#F7F8FC; --surface:#fff; --text:#111827; --muted:#6B7280; --border:#E5E7EB;
-  --ok:#15803D; --warn:#B45309; --danger:#DC2626; --info:#2563EB;
-  --radius:12px; --shadow-1:0 1px 2px rgba(17,24,39,.06); --shadow-2:0 10px 28px rgba(30,42,120,.14);
-  --ease:cubic-bezier(.2,.7,.2,1); --t:180ms; --ring:0 0 0 3px rgba(30,42,120,.28);
+  --brand:#650018; --brand-600:#8B1538; --brand-50:#FBE9EE; --accent:#E75B78;
+  --bg:#FFF8F1; --surface:#fff; --text:#2A151B; --muted:#7A5C63; --border:#EAD9D2;
+  --ok:#15803D; --warn:#B45309; --danger:#DC2626; --info:#8B1538;
+  --radius:12px; --shadow-1:0 1px 2px rgba(43,21,27,.06); --shadow-2:0 10px 28px rgba(101,0,24,.16);
+  --ease:cubic-bezier(.2,.7,.2,1); --t:180ms; --ring:0 0 0 3px rgba(101,0,24,.28);
 }
 :root[data-theme="dark"]{
-  --brand:#8C9BFF; --brand-600:#A3B0FF; --brand-50:#1C2342; --bg:#0E1220; --surface:#161B2E;
-  --text:#E8EAF6; --muted:#9AA3C0; --border:#262D47; --shadow-2:0 10px 28px rgba(0,0,0,.45);
-  --ring:0 0 0 3px rgba(140,155,255,.38);
+  --brand:#E75B78; --brand-600:#F28CA3; --brand-50:#31111D; --bg:#170409; --surface:#260A13;
+  --text:#FBE9EE; --muted:#C9A3AE; --border:#4A1E2E; --shadow-2:0 10px 28px rgba(0,0,0,.45);
+  --ring:0 0 0 3px rgba(231,91,120,.38);
 }
 body{background:var(--bg);color:var(--text);font-family:Inter,system-ui,sans-serif}
-h1,h2,h3,.gf-display{font-family:Poppins,Inter,sans-serif}
+h1,h2,h3,.gf-display{font-family:Merriweather,Georgia,serif}
+.script-font{font-family:Caveat,cursive}
+
+/* Maroon remap for legacy indigo/blue utilities still used across pages */
+.bg-indigo-50{background-color:var(--brand-50)!important}
+.bg-blue-50{background-color:var(--brand-50)!important}
+.text-indigo-700,.text-indigo-600,.text-blue-600,.text-blue-700{color:var(--brand)!important}
+.border-indigo-200,.border-indigo-300{border-color:var(--border)!important}
+.bg-blue-600,.bg-indigo-600{background-color:var(--brand)!important}
+.hover\:bg-blue-700:hover{background-color:var(--brand-600)!important}
+.bg-blue-100,.bg-indigo-100{background-color:color-mix(in srgb,var(--brand) 14%,var(--surface))!important}
+.accent-blue-600{accent-color:var(--brand)!important}
+
+/* Footer on deep maroon: links/socials stay readable */
+footer .gf-footer-link{color:rgba(255,255,255,.78)!important}
+footer .gf-footer-link:hover{color:#fff!important}
+footer .gf-social{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.25);color:#fff}
+footer h1,footer h2,footer h3{color:#fff!important}
+footer p,footer address{color:rgba(255,255,255,.82)!important}
 
 /* cards: hover lift + shadow + border highlight */
 .gf-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);
@@ -198,6 +216,17 @@ h1,h2,h3,.gf-display{font-family:Poppins,Inter,sans-serif}
 .side-link .nav-badge{margin-left:auto}
 .side-link .icon{transition:transform var(--t) var(--ease)}
 .side-link:hover .icon{transform:translateX(2px)}
+
+/* Full-bleed fluid container: fills the viewport at every size with
+   balanced proportional side padding (no fixed max-width cap). */
+html,body{overflow-x:hidden;overflow-x:clip}
+img{max-width:100%}
+.gf-container{width:100%;max-width:none;margin-inline:0;padding-inline:1rem}
+@media (min-width:640px){.gf-container{padding-inline:1.5rem}}
+@media (min-width:768px){.gf-container{padding-inline:2.5rem}}
+@media (min-width:1024px){.gf-container{padding-inline:3rem}}
+@media (min-width:1280px){.gf-container{padding-inline:4rem}}
+@media (min-width:1536px){.gf-container{padding-inline:6rem}}
 
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;

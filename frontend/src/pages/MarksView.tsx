@@ -4,6 +4,7 @@ import { api } from "../lib/api";
 import { downloadProgressReport } from "../lib/reportDownload";
 import { EmptyState, ErrorState, ProgressBar, Skeleton, Spinner, Tabs, useToast } from "../components/ui";
 import { Icon } from "../lib/icons";
+import emptyResults from "../assets/maroon/empty-results.webp";
 
 type CompRow = {
   component_id: string;
@@ -176,7 +177,7 @@ export default function MarksView({ token }: { token: string }) {
       ) : mine.isError ? (
         <ErrorState title="Could not load your marks" message="Check your connection and try again." onRetry={() => { mine.refetch(); transcript.refetch(); }} />
       ) : subjects.length === 0 ? (
-        <EmptyState title="No marks published yet" hint="Component marks will appear here after your teacher enters them." icon={<Icon name="marks" size={34} />} />
+        <EmptyState title="No marks published yet" hint="Component marks will appear here after your teacher enters them." illustration={<img src={emptyResults} alt="" width={600} height={450} loading="lazy" style={{ height: 110, width: "auto", maxWidth: "100%", objectFit: "contain" }} />} />
       ) : (
         subjects.map((s) => (
           <section key={s.subject_id} className="bg-white border rounded-2xl p-5 shadow-xs">

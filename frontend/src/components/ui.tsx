@@ -568,9 +568,10 @@ export function Breadcrumbs({ items }: { items: { label: string; onClick?: () =>
 }
 
 export function KpiCard({
-  label, value, trend, icon, tone = "tint",
+  label, value, trend, icon, tone = "tint", desc, href, linkLabel,
 }: {
   label: string; value: ReactNode; trend?: { value: string; up: boolean }; icon?: ReactNode; tone?: StatTone;
+  desc?: string; href?: string; linkLabel?: string;
 }) {
   return (
     <div className="gf-card p-4">
@@ -594,6 +595,12 @@ export function KpiCard({
         )}
       </div>
       {tone === "tint" ? null : null}
+      {desc && <p className="text-xs mt-1.5 leading-relaxed" style={{ color: "var(--muted)" }}>{desc}</p>}
+      {href && (
+        <a href={href} className="gf-footer-link text-[11px] font-semibold inline-flex items-center gap-1 mt-2.5">
+          {linkLabel ?? "Learn more"} <Icon name="arrowRight" size={12} />
+        </a>
+      )}
     </div>
   );
 }

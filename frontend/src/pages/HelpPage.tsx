@@ -229,7 +229,7 @@ export default function HelpPage({
       onLegal={onLegal}
       breadcrumbs={[{ label: "Home", onClick: onHome }, { label: "Help" }]}
     >
-      <div className="gf-container gf-section" style={{ maxWidth: 1120 }}>
+      <div className="gf-container gf-section">
         <PageHeader
           title="Help & Docs"
           subtitle="Guides, answers, and what's new in GradeForge."

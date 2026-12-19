@@ -84,3 +84,27 @@ backend/tests/
 **/*.test.tsx
 /*.md
 !/README.md
+
+# Local image source packs (app-ready copies live in frontend/src/assets/maroon/)
+New Image Pack/
+new images/
+
+# Verification screenshots (new captures stay local; already-tracked ones unaffected)
+frontend/screenshots/
+
+# Temp verify scripts
+verify*.mjs
+frontend/verify*.mjs
+
+# Misc local junk
+.vite/
+*.tsbuildinfo
+coverage/
+Desktop.ini
+*.orig
+*.rej
+
+# Keep the example env template committable
+!.env.example
+!backend/.env.example
+!frontend/.env.example

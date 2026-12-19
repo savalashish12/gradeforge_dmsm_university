@@ -12,6 +12,7 @@ import AttendancePanel from "./AttendancePanel.tsx";
 import MarksView from "./MarksView.tsx";
 import NotificationBell from "../components/NotificationBell.tsx";
 import PerformanceDashboard from "./PerformanceDashboard.tsx";
+import emptyAssignments from "../assets/maroon/empty-assignments.webp";
 
 type Assignment = { id: string; name: string; due_date: string | null };
 
@@ -203,7 +204,7 @@ export default function StudentPortal({ embedded = false }: { embedded?: boolean
             )}
           </div>
           {rows.length === 0 && (
-            <EmptyState title="No assignments yet" hint="Your instructor will add assignments here." icon={<Icon name="assignments" size={34} />} />
+            <EmptyState title="No assignments yet" hint="Your instructor will add assignments here." illustration={<img src={emptyAssignments} alt="" width={600} height={450} loading="lazy" style={{ height: 110, width: "auto", maxWidth: "100%", objectFit: "contain" }} />} />
           )}
           {rows.length > 0 && visibleRows.length === 0 && (
             <EmptyState title="No assignments match this filter" hint="Try a different filter above." icon={<Icon name="assignments" size={34} />} />
@@ -264,7 +265,7 @@ export default function StudentPortal({ embedded = false }: { embedded?: boolean
         <section>
           <h2 className="text-lg font-semibold mb-3 text-gray-900">My Submissions</h2>
           {subs.length === 0 ? (
-            <EmptyState title="Nothing submitted yet" hint="Upload a submission from the assignments list above." icon={<Icon name="upload" size={34} />} />
+            <EmptyState title="Nothing submitted yet" hint="Upload a submission from the assignments list above." illustration={<img src={emptyAssignments} alt="" width={600} height={450} loading="lazy" style={{ height: 110, width: "auto", maxWidth: "100%", objectFit: "contain" }} />} />
           ) : (
             <div className="gf-card p-3">
               <DataTable

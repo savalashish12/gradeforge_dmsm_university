@@ -1,8 +1,9 @@
 import { useState, type FormEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { API_BASE, api } from "../lib/api";
-import { ConfirmDialog, Drawer, FileDropzone, Tabs } from "../components/ui";
+import { ConfirmDialog, Drawer, EmptyState, FileDropzone, Tabs } from "../components/ui";
 import { Icon } from "../lib/icons";
+import emptyRequests from "../assets/maroon/empty-requests.webp";
 
 const inputCls = "border rounded-lg px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white w-full";
 const btnCls = "px-3 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-semibold disabled:opacity-50";
@@ -167,7 +168,7 @@ function StudentServices({ token }: { token: string }) {
       {tab === "requests" && (
       <section className="bg-white border rounded-2xl p-4 shadow-xs">
         <h2 className="text-sm font-semibold text-gray-800 mb-3">My requests</h2>
-        {requests.length === 0 ? <p className="text-xs text-gray-400">No requests yet.</p> : (
+        {requests.length === 0 ? <EmptyState title="No requests yet" hint="Your submitted requests will appear here with their status." illustration={<img src={emptyRequests} alt="" width={600} height={450} loading="lazy" style={{ height: 110, width: "auto", maxWidth: "100%", objectFit: "contain" }} />} /> : (
           <div className="space-y-3">
             {requests.map((r: any) => (
               <div key={r.id} className="border rounded-xl p-3">

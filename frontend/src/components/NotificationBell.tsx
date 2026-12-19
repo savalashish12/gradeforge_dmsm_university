@@ -5,6 +5,7 @@ import { api } from "../lib/api";
 import { useNotifications, type Notif } from "../hooks/useNotifications";
 import { EmptyState, Skeleton, Tabs } from "./ui";
 import { Icon } from "../lib/icons";
+import emptyNotifications from "../assets/maroon/empty-notifications.webp";
 
 function relativeTime(iso: string | null): string {
   if (!iso) return "";
@@ -160,7 +161,7 @@ export default function NotificationBell({ token }: { token: string }) {
               <EmptyState
                 title={tab === "unread" ? "No unread notifications" : "You're all caught up"}
                 hint={tab === "unread" ? "Everything has been read." : "New updates will appear here."}
-                icon={<Icon name="notifications" size={30} />}
+                illustration={<img src={emptyNotifications} alt="" width={600} height={450} loading="lazy" style={{ height: 110, width: "auto", maxWidth: "100%", objectFit: "contain" }} />}
               />
             ) : (
               <ul className="max-h-96 overflow-y-auto space-y-0.5" aria-label="Recent notifications">

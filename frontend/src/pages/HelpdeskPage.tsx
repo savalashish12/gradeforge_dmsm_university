@@ -2,8 +2,9 @@ import { useState, type FormEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { API_BASE, api } from "../lib/api";
-import { ChartCard, FileDropzone, KpiCard, PageHeader, SegmentedControl, Switch } from "../components/ui";
+import { ChartCard, EmptyState, FileDropzone, KpiCard, PageHeader, SegmentedControl, Switch } from "../components/ui";
 import { Icon } from "../lib/icons";
+import emptyTickets from "../assets/maroon/empty-tickets.webp";
 
 const inputCls = "border rounded-lg px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white w-full";
 const btnCls = "px-3 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-semibold disabled:opacity-50";
@@ -263,7 +264,7 @@ export default function HelpdeskPage({ token }: { token: string }) {
       <div className="grid lg:grid-cols-5 gap-4 items-start">
         <section className="lg:col-span-2 bg-white border rounded-2xl overflow-hidden shadow-xs">
           {listQ.isLoading ? <p className="text-xs text-gray-400 p-5">Loading tickets…</p> : tickets.length === 0 ? (
-            <p className="text-xs text-gray-400 p-5">No tickets here yet.</p>
+            <EmptyState title="No tickets here yet" hint="Raise a ticket above and it will appear here." illustration={<img src={emptyTickets} alt="" width={600} height={450} loading="lazy" style={{ height: 110, width: "auto", maxWidth: "100%", objectFit: "contain" }} />} />
           ) : (
             <ul className="divide-y">
               {tickets.map((t: any) => (

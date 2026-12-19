@@ -1,13 +1,16 @@
+import { useId } from "react";
+
 function LogoMark({ size }: { size: number }) {
+  const gid = useId().replace(/:/g, "");
   return (
     <svg width={size} height={size} viewBox="0 0 40 40" aria-hidden style={{ flexShrink: 0, display: "block" }}>
       <defs>
-        <linearGradient id="gf-logo-g" x1="0" y1="0" x2="1" y2="1">
+        <linearGradient id={gid} x1="0" y1="0" x2="1" y2="1">
           <stop offset="0%" stopColor="#1470e8" />
           <stop offset="100%" stopColor="#004494" />
         </linearGradient>
       </defs>
-      <rect x="1" y="1" width="38" height="38" rx="11" fill="url(#gf-logo-g)" />
+      <rect x="1" y="1" width="38" height="38" rx="11" fill={`url(#${gid})`} />
       {/* open book */}
       <path
         d="M11 12.5c2.4-1.2 5-1.2 7.4 0v12.6c-2.4-1.2-5-1.2-7.4 0V12.5z"

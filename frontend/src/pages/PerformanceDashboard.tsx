@@ -11,6 +11,7 @@ import { api } from "../lib/api";
 import { downloadProgressReport } from "../lib/reportDownload";
 import { EmptyState, ErrorState, Skeleton, Spinner, useToast } from "../components/ui";
 import { Icon } from "../lib/icons";
+import emptySyllabus from "../assets/maroon/empty-syllabus.webp";
 
 const FLAG_ACTIONS: Record<string, string> = {
   low_attendance: "Attend the next entry/exit sessions to climb back above 75%.",
@@ -145,7 +146,7 @@ export default function PerformanceDashboard({ token }: { token: string }) {
       <section className="bg-white border rounded-2xl p-5 shadow-xs">
         <h3 className="text-sm font-semibold text-gray-800 mb-3">Subject breakdown</h3>
         {(d.subjects ?? []).length === 0 ? (
-          <EmptyState title="No enrolled subjects yet" hint="Subjects appear here once you are enrolled in a semester." icon={<Icon name="subjects" size={32} />} />
+          <EmptyState title="No enrolled subjects yet" hint="Subjects appear here once you are enrolled in a semester." illustration={<img src={emptySyllabus} alt="" width={600} height={450} loading="lazy" style={{ height: 110, width: "auto", maxWidth: "100%", objectFit: "contain" }} />} />
         ) : (
           <table className="w-full text-xs">
             <thead><tr className="text-left text-gray-400 border-b"><th className="pb-2">Subject</th><th className="pb-2 text-right">Marks %</th></tr></thead>

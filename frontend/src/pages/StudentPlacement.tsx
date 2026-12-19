@@ -5,6 +5,8 @@ import {
   ConfirmDialog, Countdown, EmptyState, FileDropzone, PageHeader, StatusPill, Stepper, Tabs, Tag,
 } from "../components/ui";
 import { Icon } from "../lib/icons";
+import emptyDrives from "../assets/maroon/empty-drives.webp";
+import emptyRequests from "../assets/maroon/empty-requests.webp";
 
 const inputCls = "border rounded-lg px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-blue-500 w-full";
 
@@ -192,7 +194,7 @@ export default function StudentPlacement({ token }: { token: string }) {
             icon={<Icon name="placement" size={34} />}
           />
         ) : drives.length === 0 ? (
-          <EmptyState title="No open drives right now" hint="Check back soon — new drives appear here as companies confirm." icon={<Icon name="drives" size={34} />} />
+          <EmptyState title="No open drives right now" hint="Check back soon — new drives appear here as companies confirm." illustration={<img src={emptyDrives} alt="" width={600} height={450} loading="lazy" style={{ height: 110, width: "auto", maxWidth: "100%", objectFit: "contain" }} />} />
         ) : (
           drives.map((d: any) => (
             <div key={d.id} className="bg-white border rounded-2xl p-4 shadow-xs">
@@ -239,7 +241,7 @@ export default function StudentPlacement({ token }: { token: string }) {
       <section className="bg-white border rounded-2xl p-4 shadow-xs">
         <h2 className="text-sm font-semibold text-gray-800 mb-3">My applications</h2>
         {apps.length === 0 ? (
-          <EmptyState title="No applications yet" hint="When you apply to a drive it will appear here with its status timeline." icon={<Icon name="placements" size={32} />} />
+          <EmptyState title="No applications yet" hint="When you apply to a drive it will appear here with its status timeline." illustration={<img src={emptyRequests} alt="" width={600} height={450} loading="lazy" style={{ height: 110, width: "auto", maxWidth: "100%", objectFit: "contain" }} />} />
         ) : (
           <ol className="space-y-4">
             {apps.map((a: any) => {

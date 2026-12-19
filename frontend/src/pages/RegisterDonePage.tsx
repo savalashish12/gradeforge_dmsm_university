@@ -1,7 +1,8 @@
 import { useNavigate } from "react-router-dom";
 import StaticShell from "../components/StaticShell";
 import { Stepper } from "../components/ui";
-import { Icon } from "../lib/icons";
+import authSuccess from "../assets/maroon/auth-register-success.webp";
+import authPending from "../assets/maroon/auth-pending-approval.webp";
 
 /** UI-auth: post-registration landing (student success / staff approval timeline). */
 export default function RegisterDonePage({
@@ -28,16 +29,7 @@ export default function RegisterDonePage({
           className="gf-card gf-fade-in w-full max-w-md p-7 text-center"
           style={{ borderColor: pending ? "var(--accent)" : "var(--ok)" }}
         >
-          <div
-            className="mx-auto w-16 h-16 rounded-full flex items-center justify-center"
-            style={{
-              background: pending ? "color-mix(in srgb, var(--accent) 20%, transparent)" : "color-mix(in srgb, var(--ok) 14%, transparent)",
-              color: pending ? "var(--warn)" : "var(--ok)",
-            }}
-            aria-hidden="true"
-          >
-            <Icon name={pending ? "pending" : "ok"} size={30} />
-          </div>
+<img src={pending ? authPending : authSuccess} alt="" width={600} height={450} className="mx-auto" style={{ height: 130, width: "auto", maxWidth: "100%", objectFit: "contain" }} />
           <h1 className="text-xl font-bold mt-4" style={{ color: "var(--text)" }}>
             {pending ? "Account awaiting approval" : "Account created"}
           </h1>

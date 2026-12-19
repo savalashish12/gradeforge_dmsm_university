@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { api } from "../lib/api";
 import { Avatar, DataTable, EmptyState, PageHeader, ProgressBar, SearchInput, Skeleton, Tabs, WingBadge } from "../components/ui";
 import { Icon } from "../lib/icons";
+import emptySyllabus from "../assets/maroon/empty-syllabus.webp";
 
 export function StudentSubjects({ token, initialSelectedId }: { token: string; initialSelectedId?: string }) {
   const [selectedId, setSelectedId] = useState(initialSelectedId ?? "");
@@ -53,7 +54,7 @@ export function StudentSubjects({ token, initialSelectedId }: { token: string; i
       {q.isLoading && <Skeleton lines={4} />}
       {q.isError && <p className="text-xs text-red-600">Could not load your subjects.</p>}
       {!q.isLoading && subjects.length === 0 && (
-        <div className="bg-white border rounded-xl"><EmptyState title="No subjects yet" hint="Subjects appear once you are enrolled in a semester." /></div>
+        <div className="bg-white border rounded-xl"><EmptyState title="No subjects yet" hint="Subjects appear once you are enrolled in a semester." illustration={<img src={emptySyllabus} alt="" width={600} height={450} loading="lazy" style={{ height: 110, width: "auto", maxWidth: "100%", objectFit: "contain" }} />} /></div>
       )}
       <div className="grid md:grid-cols-2 gap-3">
         {visibleSubjects.map((s: any) => {

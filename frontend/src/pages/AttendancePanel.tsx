@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../lib/api";
 import { AlertBanner, DataTable, EmptyState, OtpInput, ProgressBar, StatusPill } from "../components/ui";
 import { Icon } from "../lib/icons";
+import emptyAttendance from "../assets/maroon/empty-attendance.webp";
 
 type TodayRow = {
   id: string;
@@ -245,7 +246,7 @@ export default function AttendancePanel({ token }: { token: string }) {
       <section>
         <h2 className="text-lg font-semibold mb-3 text-gray-900">My Record</h2>
         {hist.length === 0 ? (
-          <EmptyState title="Nothing marked yet" hint="Your marked sessions will appear here." icon={<Icon name="attendance" size={34} />} />
+          <EmptyState title="Nothing marked yet" hint="Your marked sessions will appear here." illustration={<img src={emptyAttendance} alt="" width={600} height={450} loading="lazy" style={{ height: 110, width: "auto", maxWidth: "100%", objectFit: "contain" }} />} />
         ) : (
           <div className="space-y-3">
             <label className="inline-flex flex-col gap-1 text-[11px] font-medium" style={{ color: "var(--muted)" }}>

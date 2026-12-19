@@ -4,6 +4,7 @@ import { api } from "../lib/api";
 import { useNotifications, type Notif } from "../hooks/useNotifications";
 import { EmptyState, FilterChips, Skeleton } from "../components/ui";
 import { Icon } from "../lib/icons";
+import emptyNotifications from "../assets/maroon/empty-notifications.webp";
 
 const TYPE_LABEL: Record<string, string> = {
   ASSIGNMENT: "Assignment",
@@ -100,7 +101,7 @@ export default function NotificationList({ token }: { token: string }) {
         <EmptyState
           title={active === "unread" ? "No unread notifications" : "No notifications yet"}
           hint={active === "unread" ? "You are all caught up." : "Updates about marks, evaluations and assignments will appear here."}
-          icon={<Icon name="notifications" size={34} />}
+          illustration={<img src={emptyNotifications} alt="" width={600} height={450} loading="lazy" style={{ height: 110, width: "auto", maxWidth: "100%", objectFit: "contain" }} />}
         />
       ) : (
         groups.map((g) => (

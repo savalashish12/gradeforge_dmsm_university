@@ -3,10 +3,11 @@ import { useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { api, API_BASE } from "../lib/api";
 import { MAPS_URL, SITE, SOCIAL_LINKS } from "../lib/siteConfig";
-import { LogoLockup } from "./Logo";
 import { ScrollToTop, Spinner, useToast } from "./ui";
 import { Icon } from "../lib/icons";
 import type { LegalDoc } from "./StaticShell";
+import emblemWhite from "../assets/maroon/emblem-white.png";
+import footerWave from "../assets/maroon/wave-divider-top.svg";
 
 /**
  * UI-1 public footer. Props kept backward-compatible: the original
@@ -16,7 +17,7 @@ import type { LegalDoc } from "./StaticShell";
  */
 export default function SiteFooter({
   onSignIn,
-  onRegister,
+  onRegister: _onRegister,
   onHome,
   onHelp,
   onLegal,
@@ -44,7 +45,6 @@ export default function SiteFooter({
 
   const goHome = onHome ?? (() => navigate("/"));
   const goSignIn = onSignIn ?? (() => navigate("/login"));
-  const goRegister = onRegister ?? (() => navigate("/register"));
   const goHelp = onHelp ?? (() => navigate("/help"));
   const goLegal = (d: LegalDoc) => (onLegal ? onLegal(d) : navigate(`/legal/${d}`));
 
@@ -81,36 +81,39 @@ export default function SiteFooter({
 
   return (
     <>
-      <footer className="gf-print-hide" style={{ background: "var(--surface)", borderTop: "1px solid var(--border)", color: "var(--text)" }}>
+      <div aria-hidden="true" className="gf-print-hide" style={{ lineHeight: 0, background: "var(--bg)" }}><img src={footerWave} alt="" width={1440} height={120} className="w-full block" style={{ height: 54 }} /></div>
+      <footer className="gf-print-hide" style={{ background: "linear-gradient(180deg,#650018,#3F000F)", color: "#fff" }}>
         <div className="gf-container" style={{ paddingBlock: "3rem 1.5rem" }}>
           <div className="grid gap-10 lg:grid-cols-12 md:grid-cols-3 sm:grid-cols-2">
             {/* Brand */}
             <div className="lg:col-span-4 md:col-span-3">
-              <LogoLockup size={32} />
+              <span className="flex items-center gap-2.5"><img src={emblemWhite} alt="DMSM emblem" width={88} height={88} style={{ width: 46, height: 46, objectFit: "contain" }} /><span><strong className="block text-base leading-tight text-white">GradeForge</strong><span className="block text-[11px]" style={{ color: "#F3B8C6" }}>DMSM University</span></span></span>
               <p className="text-sm mt-4 leading-relaxed" style={{ color: "var(--muted)", maxWidth: 340 }}>
                 AI-assisted evaluation, attendance and student services — every mark ships with its reason.
               </p>
-              <p className="text-xs font-semibold mt-2" style={{ color: "var(--brand)" }}>Built for {SITE.university}</p>
-              {SOCIAL_LINKS.length > 0 && (
-                <div className="flex gap-2 mt-4">
-                  {SOCIAL_LINKS.map((s) => (
-                    <a
-                      key={s.key}
-                      href={s.url}
-                      target="_blank"
-                      rel="noreferrer noopener"
-                      aria-label={s.label}
-                      className="gf-social"
-                    >
-                      <Icon name={s.key} size={17} />
-                    </a>
-                  ))}
-                </div>
-              )}
-              <div className="flex gap-2 mt-5">
-                <button type="button" onClick={goRegister} className="gf-btn-primary">Get started</button>
-                <button type="button" onClick={goSignIn} className="gf-btn-ghost">Sign in</button>
+              <p className="text-xs font-semibold mt-2" style={{ color: "#F3B8C6" }}>Built for {SITE.university}</p>
+              <div className="flex gap-2 mt-4" aria-label="Connect with us">
+                <a href={`mailto:${SITE.helpdeskEmail}`} aria-label="Email us" title="Email us" className="gf-social">
+                  <Icon name="mail" size={17} />
+                </a>
+                <a href={MAPS_URL} target="_blank" rel="noreferrer noopener" aria-label="Open in Maps" title="Open in Maps" className="gf-social">
+                  <Icon name="mapPin" size={17} />
+                </a>
+                {SOCIAL_LINKS.map((s) => (
+                  <a
+                    key={s.key}
+                    href={s.url}
+                    target="_blank"
+                    rel="noreferrer noopener"
+                    aria-label={s.label}
+                    title={s.label}
+                    className="gf-social"
+                  >
+                    <Icon name={s.key} size={17} />
+                  </a>
+                ))}
               </div>
+              {/* CTA dedup: primary actions live in hero + final CTA band only */}
             </div>
 
             {/* Explore */}
@@ -153,22 +156,30 @@ export default function SiteFooter({
           <div className="grid gap-8 md:grid-cols-2 mt-10 pt-8 border-t" style={{ borderColor: "var(--border)" }}>
             <div>
               <h3 className={colTitle} style={{ color: "var(--text)" }}>Contact &amp; location</h3>
-              <address className="not-italic text-sm space-y-1.5" style={{ color: "var(--muted)" }}>
-                <p>{SITE.address}</p>
-                <p>
-                  Email:{" "}
-                  <a href={`mailto:${SITE.helpdeskEmail}`} className="gf-footer-link font-medium">{SITE.helpdeskEmail}</a>
+              <address className="not-italic text-sm space-y-2.5" style={{ color: "var(--muted)" }}>
+                <p className="flex items-start gap-2.5">
+                  <span className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0" style={{ background: "var(--brand-50)", color: "var(--brand)" }} aria-hidden="true"><Icon name="mapPin" size={16} /></span>
+                  <span className="pt-1.5">{SITE.address}</span>
+                </p>
+                <p className="flex items-center gap-2.5">
+                  <span className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0" style={{ background: "var(--brand-50)", color: "var(--brand)" }} aria-hidden="true"><Icon name="mail" size={16} /></span>
+                  <a href={`mailto:${SITE.helpdeskEmail}`} className="gf-footer-link font-medium break-all">{SITE.helpdeskEmail}</a>
                 </p>
                 {SITE.helpdeskPhone && (
-                  <p>
-                    Phone:{" "}
+                  <p className="flex items-center gap-2.5">
+                    <span className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0" style={{ background: "var(--brand-50)", color: "var(--brand)" }} aria-hidden="true"><Icon name="phone" size={16} /></span>
                     <a href={`tel:${SITE.helpdeskPhone.replace(/\s/g, "")}`} className="gf-footer-link font-medium">{SITE.helpdeskPhone}</a>
                   </p>
                 )}
-                {SITE.officeHours && <p>Office hours: {SITE.officeHours}</p>}
+                {SITE.officeHours && (
+                  <p className="flex items-start gap-2.5">
+                    <span className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0" style={{ background: "var(--brand-50)", color: "var(--brand)" }} aria-hidden="true"><Icon name="years" size={16} /></span>
+                    <span className="pt-1.5">Office hours: {SITE.officeHours}</span>
+                  </p>
+                )}
               </address>
-              <a href={MAPS_URL} target="_blank" rel="noreferrer noopener" className="gf-footer-link text-sm font-semibold inline-block mt-2">
-                Open in Maps →
+              <a href={MAPS_URL} target="_blank" rel="noreferrer noopener" className="gf-footer-link text-sm font-semibold inline-flex items-center gap-1.5 mt-3">
+                <Icon name="mapPin" size={15} /> Open in Maps <Icon name="arrowRight" size={14} />
               </a>
             </div>
 
@@ -192,7 +203,7 @@ export default function SiteFooter({
                     className={`gf-input flex-1 min-w-52 ${error ? "is-invalid" : ""}`}
                     style={{ padding: ".55rem .8rem", fontSize: 13 }}
                   />
-                  <button type="submit" disabled={busy} className="gf-btn-primary nudge">
+                  <button type="submit" disabled={busy} className="gf-btn-primary nudge whitespace-nowrap" style={{ padding: ".55rem 1.1rem" }}>
                     {busy ? <Spinner size={15} /> : null}
                     Subscribe <span className="icon" aria-hidden="true">→</span>
                   </button>
@@ -223,10 +234,14 @@ export default function SiteFooter({
             </div>
           </div>
 
+          <div className="flex items-center justify-center gap-2.5 mt-10 text-xs font-bold tracking-[0.28em]" style={{ color: "#F3B8C6" }}>
+            <Icon name="gradCap" size={18} /> EDUCATION TODAY &bull; SUCCESS TOMORROW
+          </div>
+
           {/* Bottom bar */}
           <div
             className="mt-10 pt-5 border-t flex flex-wrap items-center justify-between gap-3 text-xs"
-            style={{ borderColor: "var(--border)", color: "var(--muted)" }}
+            style={{ borderColor: "rgba(255,255,255,.18)", color: "rgba(255,255,255,.75)" }}
           >
             <span>© {new Date().getFullYear()} {SITE.university} · GradeForge v{SITE.version}</span>
             <span className="inline-flex items-center gap-1.5 font-medium">

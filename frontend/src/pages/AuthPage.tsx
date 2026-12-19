@@ -9,8 +9,9 @@ import { AlertBanner, Checkbox, OtpInput, PasswordMeter, ProgressBar, Select, Sk
 import { Icon } from "../lib/icons";
 import ThemeToggle from "../components/ThemeToggle";
 import LanguageSwitcher from "../components/LanguageSwitcher";
-import signinBranding from "../assets/signin-branding.png";
-import registerPipeline from "../assets/register-pipeline.png";
+import signinBranding from "../assets/maroon/login-side.webp";
+import registerPipeline from "../assets/maroon/login-side.webp";
+import emblemWhite from "../assets/maroon/emblem-white.png";
 
 // P0: one login form for every role; backend returns role and the app redirects.
 const LOGIN_META = {
@@ -121,7 +122,7 @@ export default function AuthPage({
               style={{
                 flex: "5",
                 borderRadius: "1rem",
-                background: "linear-gradient(160deg, #0058bd 0%, #1470e8 55%, #4259ab 100%)",
+                background: "linear-gradient(160deg, #6B0F2A 0%, #8E1A3C 55%, #650018 100%)",
                 color: "#fff",
                 padding: "1.75rem",
                 display: "flex",
@@ -145,6 +146,7 @@ export default function AuthPage({
                 <p className="text-[11px] font-semibold uppercase tracking-wider mt-5" style={{ color: "#adc6ff" }}>
                   Academic Credentialing Engine
                 </p>
+                <img src={emblemWhite} alt="DMSM emblem" width={88} height={88} style={{ width: 64, height: 64, objectFit: "contain", marginTop: "1.25rem" }} />
                 <h2 className="font-bold tracking-tight mt-1" style={{ fontSize: "1.5rem", lineHeight: 1.2 }}>
                   GradeForge Sign In
                 </h2>
@@ -168,7 +170,7 @@ export default function AuthPage({
                     </li>
                   ))}
                 </ul>
-                <img src={signinBranding} alt="Institutional security gateway illustration" width={480} height={360} loading="lazy" style={{ width: "100%", aspectRatio: "4/3", objectFit: "contain", background: "rgba(255,255,255,0.1)", borderRadius: "0.8rem", marginTop: "1rem", display: "block" }} />
+                <img src={signinBranding} alt="Institutional security gateway illustration" width={480} height={360} loading="lazy" style={{ width: "100%", height: 240, objectFit: "cover", objectPosition: "top", borderRadius: "0.8rem", marginTop: "1rem", display: "block" }} />
               </div>
               <div style={{ background: "rgba(0,0,0,0.2)", borderRadius: "0.8rem", padding: "1rem" }}>
                 <p className="text-[11px] font-semibold uppercase tracking-wider" style={{ color: "#adc6ff" }}>What happens next</p>
@@ -483,7 +485,7 @@ function RegisterView({ onMode, onHome }: { onMode: (m: "login" | "register") =>
 
               <div style={{ background: "var(--brand-50)", borderRadius: "0.9rem", padding: "1.1rem 1.2rem" }}>
                 <p className="text-[11px] font-semibold uppercase tracking-wider text-blue-700">Institutional Registry</p>
-                <img src={registerPipeline} alt="Onboarding pipeline illustration" width={480} height={360} loading="lazy" style={{ width: "100%", aspectRatio: "4/3", objectFit: "contain", background: "var(--brand-50)", borderRadius: "0.7rem", marginTop: "0.7rem", display: "block" }} />
+                <img src={registerPipeline} alt="Onboarding pipeline illustration" width={480} height={360} loading="lazy" style={{ width: "100%", height: 220, objectFit: "cover", objectPosition: "top", borderRadius: "0.7rem", marginTop: "0.7rem", display: "block" }} />
                 <p className="text-sm text-gray-600 mt-2" style={{ lineHeight: 1.6 }}>
                   Your account is created inside your <strong className="text-gray-900">institution's isolated registry</strong>.
                   Grades, attendance, and submissions stay within it.

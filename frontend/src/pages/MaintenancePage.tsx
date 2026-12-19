@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import StaticShell, { type LegalDoc } from "../components/StaticShell";
 import { Countdown, StatusPill } from "../components/ui";
-import { Icon } from "../lib/icons";
+import maintenanceImg from "../assets/maroon/maintenance.webp";
 
 /** UI-system: maintenance page with an indicative return window countdown. */
 export default function MaintenancePage({
@@ -32,9 +32,7 @@ export default function MaintenancePage({
       breadcrumbs={[{ label: "Home", onClick: onHome }, { label: "Maintenance" }]}
     >
       <div className="gf-container" style={{ paddingBlock: "4rem 5rem", textAlign: "center" }}>
-        <div className="gf-float inline-flex w-20 h-20 rounded-3xl items-center justify-center mb-4" style={{ background: "var(--brand-50)", color: "var(--brand)" }} aria-hidden="true">
-          <Icon name="wrench" size={38} />
-        </div>
+<img src={maintenanceImg} alt="Workers building a dashboard illustration" width={800} height={600} className="mx-auto gf-float mb-2" style={{ height: 200, width: "auto", maxWidth: "100%", objectFit: "contain" }} />
         <h1 ref={h1Ref} tabIndex={-1} className="text-2xl font-bold tracking-tight mt-2" style={{ color: "var(--text)", outline: "none" }}>
           GradeForge is under maintenance
         </h1>

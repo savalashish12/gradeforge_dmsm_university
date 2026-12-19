@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import StaticShell, { type LegalDoc } from "../components/StaticShell";
 import { CommandPalette, SearchInput, type CommandItem } from "../components/ui";
 import { Icon } from "../lib/icons";
+import error404 from "../assets/maroon/error-404.webp";
 
 /** UI-system: 404 with search (opens palette), go-back and home actions. */
 export default function NotFoundPage({
@@ -46,7 +47,8 @@ export default function NotFoundPage({
       breadcrumbs={[{ label: "Home", onClick: onHome }, { label: "Page not found" }]}
     >
       <div className="gf-container" style={{ paddingBlock: "4rem 5rem", textAlign: "center" }}>
-        <div className="gf-float" style={{ fontSize: "5.5rem", fontWeight: 800, color: "var(--brand)", letterSpacing: "-0.05em", lineHeight: 1 }} aria-hidden="true">
+        <img src={error404} alt="Lost student with a map illustration" width={800} height={600} className="mx-auto gf-float" style={{ height: 210, width: "auto", maxWidth: "100%", objectFit: "contain" }} />
+        <div className="gf-float" style={{ fontSize: "3rem", fontWeight: 800, color: "var(--brand)", letterSpacing: "-0.05em", lineHeight: 1 }} aria-hidden="true">
           404
         </div>
         <h1 ref={h1Ref} tabIndex={-1} className="text-2xl font-bold tracking-tight mt-3" style={{ color: "var(--text)", outline: "none" }}>

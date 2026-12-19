@@ -4,6 +4,8 @@ import { api } from "../lib/api";
 import StaticShell from "../components/StaticShell";
 import { AlertBanner, Spinner } from "../components/ui";
 import { Icon } from "../lib/icons";
+import authVerify from "../assets/maroon/auth-verify-email.webp";
+import authSuccess from "../assets/maroon/auth-register-success.webp";
 
 /**
  * Two modes:
@@ -119,7 +121,7 @@ export default function VerifyEmailPage({
 
           {phase === "ok" && (
             <>
-              <span className="inline-flex w-16 h-16 rounded-full items-center justify-center" style={{ background: "color-mix(in srgb, var(--ok) 14%, transparent)", color: "var(--ok)" }} aria-hidden="true"><Icon name="ok" size={30} /></span>
+              <img src={authSuccess} alt="" width={600} height={450} className="mx-auto" style={{ height: 110, width: "auto", maxWidth: "100%", objectFit: "contain" }} />
               <h1 className="text-xl font-bold mt-3">Email verified</h1>
               <p className="text-sm text-gray-500 mt-1">Your address is confirmed. Taking you back…</p>
             </>
@@ -144,7 +146,7 @@ export default function VerifyEmailPage({
 
           {(phase === "idle" || phase === "sending" || phase === "sent") && (
             <>
-              <span className="inline-flex w-16 h-16 rounded-full items-center justify-center" style={{ background: "var(--brand-50)", color: "var(--brand)" }} aria-hidden="true"><Icon name="mail" size={28} /></span>
+              <img src={authVerify} alt="" width={600} height={450} loading="lazy" className="mx-auto mb-2" style={{ height: 110, width: "auto", maxWidth: "100%", objectFit: "contain" }} />
               <h1 className="text-xl font-bold mt-3">Check your inbox</h1>
               <p className="text-sm mt-1 mb-5" style={{ lineHeight: 1.6, color: "var(--muted)" }}>
                 {maskedEmail

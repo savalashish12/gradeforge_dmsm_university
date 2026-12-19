@@ -6,18 +6,28 @@ import SiteHeader from "../components/SiteHeader";
 import SiteFooter from "../components/SiteFooter";
 import {
   Accordion, CountdownRing, FeatureCard, KpiCard, ProgressBar,
-  SegmentedControl, Skeleton, Stepper,
+  SegmentedControl, Skeleton, Tag,
 } from "../components/ui";
 import { Icon } from "../lib/icons";
-import heroCampus from "../assets/hero-campus.webp";
-import wingJunior from "../assets/wing-junior.webp";
-import wingUg from "../assets/wing-ug.webp.webp";
-import wingPg from "../assets/wing-pg.webp.webp";
-import portalStudent from "../assets/portal-student.png";
-import portalFaculty from "../assets/portal-faculty.png";
-import portalAdmin from "../assets/portal-admin.png";
-import pillarHierarchy from "../assets/pillar-hierarchy.png";
-import featurePlacement from "../assets/feature-placement.webp.webp";
+import wingJunior from "../assets/maroon/wing-junior.webp";
+import heroBg from "../assets/maroon/hero-campus.webp";
+import highlightAcademic from "../assets/maroon/card-academic.webp";
+import highlightInfra from "../assets/maroon/card-infrastructure.webp";
+import highlightLife from "../assets/maroon/card-campus-life.webp";
+import highlightResearch from "../assets/maroon/card-innovation.webp";
+import badgeBook from "../assets/maroon/icons-white/book-open.svg";
+import badgeBuilding from "../assets/maroon/icons-white/building-2.svg";
+import badgeTrophy from "../assets/maroon/icons-white/trophy.svg";
+import badgeSparkles from "../assets/maroon/icons-white/sparkles.svg";
+import buildingLineart from "../assets/maroon/building-sketch-maroon.svg";
+import wingUg from "../assets/maroon/wing-ug.webp";
+import wingPg from "../assets/maroon/wing-pg.webp";
+import portalStudent from "../assets/maroon/portal-student.webp";
+import portalFaculty from "../assets/maroon/portal-teacher.webp";
+import portalAdmin from "../assets/maroon/portal-admin.webp";
+import pillarHierarchy from "../assets/maroon/portal-hod.webp";
+import featurePlacement from "../assets/maroon/portal-tp.webp";
+import aboutCampus from "../assets/maroon/about-campus.webp";
 
 const KEY_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 function randomKey() {
@@ -27,7 +37,7 @@ function randomKey() {
 
 function useSimKey() {
   const [key, setKey] = useState("8K4-P7X");
-  const [secs, setSecs] = useState(96);
+  const [secs, setSecs] = useState(105);
   useEffect(() => {
     const id = setInterval(() => {
       setSecs((s) => {
@@ -93,14 +103,14 @@ function Reveal({ children, className = "" }: { children: ReactNode; className?:
 }
 
 const FEATURES = [
-  { icon: "rubrics", title: "Rubric builder", desc: "Teachers define marking criteria with weights that must total 100% before anything is graded." },
-  { icon: "ai", title: "Dual-run AI scoring", desc: "Every submission is graded twice against the rubric (Groq Llama 3.3), keeping both justifications." },
-  { icon: "review", title: "Human review gate", desc: "Runs that disagree by more than Δ 8 land in a teacher review queue — nothing publishes itself blindly." },
-  { icon: "attendance", title: "Key & QR attendance", desc: "Daily entry/exit keys with countdowns, rotating QR codes, manual-mark audit and a 75% rule per subject." },
-  { icon: "gradebook", title: "Gradebook, SGPA & CGPA", desc: "Weighted components behind a publish gate: Junior class, UG/PG SGPA & CGPA, backlogs tracked." },
-  { icon: "alerts", title: "Early-warning alerts", desc: "Low attendance, marks or composite scores flag students to teachers and HODs, with optional email digests." },
-  { icon: "placement", title: "Placement cell", desc: "Drives with eligibility rules (CGPA, backlogs, attendance, batch), applications and shortlisting." },
-  { icon: "services", title: "Services & helpdesk", desc: "Bonafide/NOC/certificate requests with HOD approval and verifiable PDFs, plus category-routed support tickets." },
+  { icon: "rubrics", category: "Evaluation", title: "Rubric builder", desc: "Teachers define marking criteria with weights that must total 100% before anything is graded." },
+  { icon: "ai", category: "Evaluation", title: "Dual-run AI scoring", desc: "Every submission is graded twice against the rubric (Groq Llama 3.3), keeping both justifications." },
+  { icon: "review", category: "Evaluation", title: "Human review gate", desc: "Runs that disagree by more than Δ 8 land in a teacher review queue — nothing publishes itself blindly." },
+  { icon: "attendance", category: "Attendance", title: "Key & QR attendance", desc: "Daily entry/exit keys with countdowns, rotating QR codes, manual-mark audit and a 75% rule per subject." },
+  { icon: "gradebook", category: "Results", title: "Gradebook, SGPA & CGPA", desc: "Weighted components behind a publish gate: Junior class, UG/PG SGPA & CGPA, backlogs tracked." },
+  { icon: "alerts", category: "Alerts", title: "Early-warning alerts", desc: "Low attendance, marks or composite scores flag students to teachers and HODs, with optional email digests." },
+  { icon: "placement", category: "Placement", title: "Placement cell", desc: "Drives with eligibility rules (CGPA, backlogs, attendance, batch), applications and shortlisting." },
+  { icon: "services", category: "Services", title: "Services & helpdesk", desc: "Bonafide/NOC/certificate requests with HOD approval and verifiable PDFs, plus category-routed support tickets." },
 ];
 
 const WINGS = [
@@ -192,44 +202,87 @@ export default function Home({
 
       <main className="flex-1">
         {/* 2. Hero */}
-        <section id="overview" style={{ position: "relative", overflow: "hidden", background: "linear-gradient(180deg, var(--brand-50) 0%, var(--bg) 100%)" }}>
-          <div className="gf-container" style={{ paddingTop: "3rem", paddingBottom: "3.5rem" }}>
-            <div className="gf-split" style={{ alignItems: "center" }}>
-              <div>
-                <span className="gf-eyebrow"><Icon name="landmark" size={14} /> {`DMSM University`}</span>
-                <h1 className="font-bold tracking-tight mt-4" style={{ fontSize: "clamp(2rem, 4.5vw, 3.1rem)", lineHeight: 1.12 }}>
-                  Grading that explains itself, for every wing of DMSM University
-                </h1>
-                <p className="mt-4" style={{ lineHeight: 1.7, maxWidth: 560, color: "var(--muted)" }}>
-                  One platform for Junior College, UG and PG: daily-key attendance, dual-run AI evaluation
-                  with a human review gate, and wing-aware results — every published mark carries its reason.
-                </p>
-                <div className="gf-row mt-6" style={{ flexWrap: "wrap" }}>
-                  <button onClick={onRegister} className="gf-btn-primary nudge">Register <span className="icon" aria-hidden="true">→</span></button>
-                  <button onClick={onSignIn} className="gf-btn-ghost">Sign in</button>
-                  <a href="#simulator" className="text-sm font-semibold gf-footer-link">Try the simulator ↓</a>
-                </div>
-                <p className="gf-row mt-6 text-xs flex-wrap" style={{ color: "var(--muted)", gap: "1.25rem" }}>
-                  <span className="inline-flex items-center gap-1.5"><Icon name="ok" size={14} /> Rubrics you control</span>
-                  <span className="inline-flex items-center gap-1.5"><Icon name="ok" size={14} /> Human review built in</span>
-                  <span className="inline-flex items-center gap-1.5"><Icon name="ok" size={14} /> Institution-isolated data</span>
-                </p>
+        <section id="overview" className="relative flex items-center overflow-hidden" style={{ minHeight: "calc(100vh - 110px)" }}>
+          <img src={heroBg} alt="" aria-hidden="true" width={1920} height={1080} className="absolute inset-0 w-full h-full" style={{ objectFit: "cover" }} />
+          <div aria-hidden="true" className="absolute inset-0" style={{ background: "linear-gradient(90deg, rgba(101,0,24,.94) 0%, rgba(101,0,24,.82) 42%, rgba(101,0,24,.38) 72%, rgba(101,0,24,.14) 100%)" }} />
+          <div className="gf-container relative w-full" style={{ paddingTop: "4rem", paddingBottom: "4rem", zIndex: 1 }}>
+            <div style={{ maxWidth: 680 }}>
+              <p className="flex items-center gap-3">
+                <span aria-hidden="true" style={{ width: 44, height: 2, background: "#E75B78", display: "inline-block" }} />
+                <span className="text-xs font-bold tracking-[0.32em]" style={{ color: "#F3B8C6" }}>LEARN &bull; GROW &bull; EXCEL</span>
+              </p>
+              <h1 className="font-bold mt-5 text-white text-[clamp(2.2rem,4.5vw,4.5rem)] leading-[1.08]" style={{ textShadow: "0 4px 24px rgba(0,0,0,.35)" }}>
+                Building a <span style={{ color: "#E75B78" }}>Brighter</span> Future
+              </h1>
+              <p className="mt-4 font-semibold text-white text-[clamp(1.05rem,1.6vw,1.45rem)] leading-snug">
+                Empowering Minds, Shaping Careers, Serving Society
+              </p>
+              <p className="mt-3 text-[clamp(0.95rem,1.15vw,1.15rem)] leading-relaxed" style={{ color: "rgba(255,255,255,.78)", maxWidth: 560 }}>
+                One platform for Junior College, UG and PG: daily-key attendance, dual-run AI evaluation
+                with a human review gate, and wing-aware results — every published mark carries its reason.
+              </p>
+              <div className="gf-row mt-7" style={{ flexWrap: "wrap" }}>
+                <a href="#highlights" className="gf-btn-primary nudge rounded-full" style={{ background: "#E75B78", color: "#fff", borderColor: "transparent", padding: ".8rem 1.6rem", boxShadow: "0 12px 28px rgba(231,91,120,.45)" }}>
+                  Explore Our College <span className="icon" aria-hidden="true">→</span>
+                </a>
+                <button onClick={onSignIn} className="gf-btn-ghost rounded-full" style={{ borderColor: "rgba(255,255,255,.55)", color: "#fff", background: "rgba(255,255,255,.08)", padding: ".8rem 1.4rem", backdropFilter: "blur(6px)" }}>Sign in</button>
               </div>
-
-              <div className="gf-hero-art" style={{ minHeight: 320 }}>
-                <img src={heroCampus} alt="DMSM University campus" width={900} height={900} style={{ width: "100%", height: 340, objectFit: "contain", padding: "1.5rem", display: "block" }} />
+              <div className="gf-row mt-7 flex-wrap" style={{ gap: "0.6rem" }}>
+                {["Rubrics you control", "Human review built in", "Institution-isolated data"].map((t) => (
+                  <span
+                    key={t}
+                    className="inline-flex items-center gap-1.5 text-[11px] font-semibold px-3 py-1.5 rounded-full border"
+                    style={{ background: "rgba(255,255,255,.12)", borderColor: "rgba(255,255,255,.3)", color: "#fff", backdropFilter: "blur(6px)" }}
+                  >
+                    <Icon name="ok" size={13} /> {t}
+                  </span>
+                ))}
               </div>
             </div>
           </div>
         </section>
 
-        {/* 3. Stats strip */}
+        {/* Institutional highlights (UI-HOME) */}
+        <section id="highlights" aria-labelledby="highlights-heading" className="gf-container gf-section">
+          <Reveal>
+            <div className="text-center" style={{ maxWidth: 680, margin: "0 auto 2.5rem" }}>
+              <span className="gf-eyebrow">Institutional Highlights</span>
+              <h2 id="highlights-heading" className="text-2xl md:text-3xl font-bold tracking-tight mt-3">Four pillars of the DMSM experience</h2>
+            </div>
+          </Reveal>
+          <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-5">
+            {[
+              { img: highlightAcademic, badge: badgeBook, title: "Academic Excellence", desc: "Quality Education Across Disciplines" },
+              { img: highlightInfra, badge: badgeBuilding, title: "Modern Infrastructure", desc: "Well-Equipped Campus for Holistic Learning" },
+              { img: highlightLife, badge: badgeTrophy, title: "Vibrant Campus Life", desc: "Sports, Cultural & Co-Curricular Activities" },
+              { img: highlightResearch, badge: badgeSparkles, title: "Innovation & Research", desc: "Creating Knowledge for a Better Tomorrow" },
+            ].map((h) => (
+              <Reveal key={h.title}>
+                <article className="gf-card is-interactive overflow-hidden relative group" style={{ aspectRatio: "4/5" }}>
+                  <div className="gf-img-zoom absolute inset-0">
+                    <img src={h.img} alt="" aria-hidden="true" width={960} height={1200} loading="lazy" className="w-full h-full" style={{ objectFit: "cover" }} />
+                  </div>
+                  <div aria-hidden="true" className="absolute inset-0" style={{ background: "linear-gradient(180deg, transparent 42%, rgba(43,0,10,.88) 100%)" }} />
+                  <span className="absolute top-4 left-4 w-11 h-11 rounded-full flex items-center justify-center text-white shadow-lg" style={{ background: "var(--brand)" }} aria-hidden="true">
+                    <img src={h.badge} alt="" width={24} height={24} style={{ width: 22, height: 22 }} />
+                  </span>
+                  <div className="absolute bottom-0 inset-x-0 p-5">
+                    <h3 className="text-white text-xl font-bold leading-tight">{h.title}</h3>
+                    <p className="text-sm mt-1 leading-relaxed" style={{ color: "rgba(255,255,255,.82)" }}>{h.desc}</p>
+                  </div>
+                </article>
+              </Reveal>
+            ))}
+          </div>
+        </section>
+
+                {/* 3. Stats strip */}
         <section aria-label="Key facts" style={{ background: "var(--surface)", borderTop: "1px solid var(--border)", borderBottom: "1px solid var(--border)" }}>
           <div className="gf-container grid grid-cols-2 lg:grid-cols-4 gap-4" style={{ paddingBlock: "1.75rem" }}>
-            <KpiCard label="Independent AI runs" value={<CountUp to={2} suffix="×" />} icon={<Icon name="ai" size={18} />} />
-            <KpiCard label="Delta threshold for review" value="Δ > 8" icon={<Icon name="review" size={18} />} />
-            <KpiCard label="Attendance rule" value={<CountUp to={75} suffix="%" />} icon={<Icon name="attendance" size={18} />} />
-            <KpiCard label="Role dashboards" value={<CountUp to={5} />} icon={<Icon name="users" size={18} />} />
+            <KpiCard label="Independent AI runs" value={<CountUp to={2} suffix="×" />} icon={<Icon name="ai" size={18} />} desc="Every submission is graded twice against your teacher's rubric, keeping both justifications." href="#simulator" linkLabel="See it in the simulator" />
+            <KpiCard label="Delta threshold for review" value="Δ > 8" icon={<Icon name="review" size={18} />} desc="When the two runs disagree by more than 8 points, a teacher reviews before anything publishes." href="#features" linkLabel="How review works" />
+            <KpiCard label="Attendance rule" value={<CountUp to={75} suffix="%" />} icon={<Icon name="attendance" size={18} />} desc="Daily key/QR marking per subject — below 75% students are flagged to teachers and HODs." href="#simulator" linkLabel="Try the key demo" />
+            <KpiCard label="Role dashboards" value={<CountUp to={5} />} icon={<Icon name="users" size={18} />} desc="Student, Teacher, HOD, Admin and T&P Officer — each scoped to only their own work." href="#portals" linkLabel="See the portals" />
           </div>
         </section>
 
@@ -286,15 +339,66 @@ export default function Home({
             <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
               {FEATURES.map((f) => (
                 <Reveal key={f.title}>
-                  <div className="h-full flex flex-col">
-                    <FeatureCard icon={<Icon name={f.icon} size={20} />} title={f.title} desc={f.desc} />
-                    <button type="button" className="gf-footer-link text-sm font-semibold mt-2 self-start inline-flex items-center gap-1" onClick={() => navigate("/features")}>
-                      Learn more <Icon name="arrowRight" size={14} />
-                    </button>
+                  <div className="relative h-full">
+                    <span className="absolute top-3 right-3" style={{ zIndex: 1 }}><Tag>{f.category}</Tag></span>
+                    <div className="h-full" onClick={() => navigate("/features")} role="presentation">
+                      <FeatureCard icon={<Icon name={f.icon} size={20} />} title={f.title} desc={f.desc} />
+                    </div>
                   </div>
                 </Reveal>
               ))}
             </div>
+          </div>
+        </section>
+
+        {/* Vision & values (UI-HOME) */}
+        <section aria-labelledby="vision-heading" style={{ background: "var(--surface)", borderTop: "1px solid var(--border)", borderBottom: "1px solid var(--border)" }}>
+          <div className="gf-container gf-section">
+            <Reveal>
+              <div className="grid lg:grid-cols-3 gap-10 items-start">
+                <div>
+                  <h2 id="vision-heading" className="text-2xl md:text-3xl font-bold tracking-tight">Our Vision</h2>
+                  <span aria-hidden="true" className="block mt-2.5 rounded-full" style={{ width: 56, height: 4, background: "var(--accent)" }} />
+                  <p className="text-sm mt-4 leading-relaxed" style={{ color: "var(--muted)" }}>
+                    To nurture knowledge, character and capability across Junior, Undergraduate and
+                    Postgraduate studies — serving society through quality, accessible education where
+                    every student&apos;s progress is visible, guided and celebrated.
+                  </p>
+                  <img src={aboutCampus} alt="DMSM college campus building" width={1200} height={800} loading="lazy" className="w-full rounded-2xl mt-6" style={{ aspectRatio: "3/2", objectFit: "cover" }} />
+                  <img src={buildingLineart} alt="Line illustration of the DMSM college building" width={1400} height={560} loading="lazy" className="w-full mt-6" style={{ maxHeight: 180, objectFit: "contain" }} />
+                </div>
+                <div>
+                  <h2 className="text-2xl md:text-3xl font-bold tracking-tight">Why Choose Us?</h2>
+                  <span aria-hidden="true" className="block mt-2.5 rounded-full" style={{ width: 56, height: 4, background: "var(--accent)" }} />
+                  <div className="grid grid-cols-2 gap-3 mt-5">
+                    {[
+                      { icon: "teachers", label: "Experienced Faculty" },
+                      { icon: "results", label: "Proven Academic Record" },
+                      { icon: "services", label: "Supportive Environment" },
+                      { icon: "placement", label: "Bright Career Opportunities" },
+                    ].map((tile) => (
+                      <div key={tile.label} className="gf-card p-4 text-center">
+                        <span className="inline-flex w-11 h-11 rounded-2xl items-center justify-center mb-2.5" style={{ background: "var(--brand-50)", color: "var(--brand)" }} aria-hidden="true">
+                          <Icon name={tile.icon} size={20} />
+                        </span>
+                        <p className="text-sm font-semibold leading-snug" style={{ color: "var(--text)" }}>{tile.label}</p>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+                <div className="relative overflow-hidden rounded-3xl p-7 md:p-8 flex flex-col justify-center min-h-[280px]" style={{ background: "linear-gradient(150deg,#6B0F2A 0%,#650018 55%,#8B1538 130%)" }}>
+                  <span aria-hidden="true" className="absolute rounded-full border pointer-events-none" style={{ width: 240, height: 240, top: -90, right: -70, borderColor: "rgba(255,255,255,.18)" }} />
+                  <span aria-hidden="true" className="absolute rounded-full border pointer-events-none" style={{ width: 150, height: 150, bottom: -60, left: -40, borderColor: "rgba(231,91,120,.4)" }} />
+                  <p className="script-font text-white relative" style={{ fontSize: "clamp(1.9rem, 3vw, 2.6rem)", lineHeight: 1.25 }}>
+                    Together Towards<br />a Greater Tomorrow
+                  </p>
+                  <svg viewBox="0 0 240 24" aria-hidden="true" className="relative mt-2" style={{ width: 220, maxWidth: "80%" }}>
+                    <path d="M6 14 Q 120 26 234 8" fill="none" stroke="#E75B78" strokeWidth="4" strokeLinecap="round" />
+                  </svg>
+                  <p className="relative text-sm mt-4" style={{ color: "rgba(255,255,255,.75)" }}>Learn · Grow · Excel — the DMSM way, together.</p>
+                </div>
+              </div>
+            </Reveal>
           </div>
         </section>
 
@@ -307,12 +411,30 @@ export default function Home({
             </div>
           </Reveal>
           <Reveal>
-            <div className="relative" style={{ maxWidth: 860, margin: "0 auto" }}>
-              <div className="gf-step-line" aria-hidden="true" style={{ position: "absolute", top: 22, left: "12%", right: "12%", height: 2, background: "linear-gradient(90deg, var(--brand), var(--accent))" }} />
-              <div className="flex justify-center">
-                <Stepper steps={["Register", "Get approved & enrolled", "Attend, submit, learn", "Evaluated with insights"]} current={3} />
-              </div>
-              <p className="text-sm text-center mt-4" style={{ color: "var(--muted)" }}>
+            <div className="relative">
+              <div className="gf-step-line hidden lg:block" aria-hidden="true" style={{ position: "absolute", top: 28, left: "14%", right: "14%", height: 2, background: "linear-gradient(90deg, var(--brand), var(--accent))" }} />
+              <ol className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4 list-none" aria-label="How GradeForge flows">
+                {[
+                  { icon: "userPlus", title: "Register", text: "Students sign in instantly with their PRN. Teachers and HODs register for approval." },
+                  { icon: "userCheck", title: "Get approved & enrolled", text: "Admin/HOD approves staff accounts; students confirm programme and division in onboarding." },
+                  { icon: "calendarCheck", title: "Attend, submit, learn", text: "Mark attendance with the daily key or QR, upload assignments and follow live status." },
+                  { icon: "sparkles", title: "Evaluated with insights", text: "Dual-run AI grading with reasons per criterion — flagged work waits for teacher review before publishing." },
+                ].map((s, i) => (
+                  <li key={s.title} className="gf-card is-interactive p-5 text-center relative">
+                    <span
+                      className="relative z-10 mx-auto w-14 h-14 rounded-full flex items-center justify-center border shadow-sm"
+                      style={{ background: "var(--surface)", borderColor: "var(--border)", color: "var(--brand)" }}
+                      aria-hidden="true"
+                    >
+                      <Icon name={s.icon} size={24} />
+                    </span>
+                    <span className="block text-[10px] font-bold uppercase tracking-widest mt-3" style={{ color: "var(--accent)" }}>Step {i + 1}</span>
+                    <h3 className="font-bold mt-1" style={{ color: "var(--text)" }}>{s.title}</h3>
+                    <p className="text-sm mt-1.5 leading-relaxed" style={{ color: "var(--muted)" }}>{s.text}</p>
+                  </li>
+                ))}
+              </ol>
+              <p className="text-sm text-center mt-5" style={{ color: "var(--muted)" }}>
                 Students are active instantly; staff accounts need approval first. Submissions are graded
                 twice by AI and flagged evaluations wait for a teacher before publishing.
               </p>
@@ -432,7 +554,7 @@ export default function Home({
               <h2 id="portals-heading" className="text-2xl md:text-3xl font-bold tracking-tight mt-3">Seamless portals for every stakeholder</h2>
             </div>
           </Reveal>
-          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          <div className="grid sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-5 gap-4">
             {PORTALS.map((p) => (
               <Reveal key={p.title}>
                 <article className="gf-card is-interactive overflow-hidden h-full flex flex-col">
@@ -454,7 +576,7 @@ export default function Home({
 
         {/* 9. FAQ */}
         <section aria-labelledby="faq-heading" style={{ background: "var(--surface)", borderTop: "1px solid var(--border)" }}>
-          <div className="gf-container gf-section" style={{ maxWidth: 860, marginInline: "auto" }}>
+          <div className="gf-container gf-section">
             <Reveal>
               <div className="text-center mb-8">
                 <span className="gf-eyebrow">Questions</span>
@@ -462,20 +584,23 @@ export default function Home({
               </div>
             </Reveal>
             <Reveal>
-              <Accordion items={FAQS.map((f) => ({ title: f.title, content: <p>{f.content}</p> }))} />
+              <div className="grid lg:grid-cols-2 gap-4 items-start w-full">
+                <Accordion defaultOpen={-1} items={FAQS.filter((_, i) => i % 2 === 0).map((f) => ({ title: f.title, content: <p>{f.content}</p> }))} />
+                <Accordion defaultOpen={-1} items={FAQS.filter((_, i) => i % 2 === 1).map((f) => ({ title: f.title, content: <p>{f.content}</p> }))} />
+              </div>
             </Reveal>
           </div>
         </section>
 
         {/* 10. Final CTA */}
         <section aria-labelledby="cta-heading" style={{ background: "linear-gradient(120deg, var(--brand) 0%, var(--brand-600) 70%, #4f46e5 130%)", color: "#fff" }}>
-          <div className="gf-container gf-split" style={{ paddingBlock: "3rem", alignItems: "center" }}>
-            <div>
+          <div className="gf-container flex flex-col lg:flex-row lg:items-center justify-between gap-6 w-full" style={{ paddingBlock: "3rem" }}>
+            <div className="min-w-0">
               <p className="text-xs uppercase tracking-wider font-semibold" style={{ color: "#C7D2FE" }}>DMSM University</p>
               <h2 id="cta-heading" className="text-2xl md:text-3xl font-bold tracking-tight mt-1">Start with your wing today</h2>
               <p className="text-sm mt-2" style={{ color: "#E0E7FF" }}>Students sign in instantly; teacher and HOD accounts are activated after a quick admin approval.</p>
             </div>
-            <div className="gf-row" style={{ flexWrap: "wrap" }}>
+            <div className="flex flex-wrap gap-2 shrink-0 w-full lg:w-auto lg:ml-auto [&>button]:flex-1 lg:[&>button]:flex-none">
               <button onClick={onRegister} className="gf-btn-primary nudge" style={{ background: "var(--surface)", color: "var(--brand)" }}>
                 Register <span className="icon" aria-hidden="true">→</span>
               </button>

@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import StaticShell from "../components/StaticShell";
 import { Icon } from "../lib/icons";
 import { useToast } from "../components/ui";
+import error500 from "../assets/maroon/error-500.webp";
 
 /** UI-system: 500 page (also rendered by ErrorBoundary). Props unchanged. */
 export default function ServerErrorPage({
@@ -49,7 +50,8 @@ export default function ServerErrorPage({
     >
       <div className="gf-container flex items-center justify-center" style={{ paddingBlock: "4rem 5rem" }}>
         <main className="gf-card gf-fade-in w-full text-center" style={{ maxWidth: 520, padding: "2.5rem" }}>
-          <div className="gf-float" style={{ fontSize: "4.5rem", fontWeight: 800, color: "var(--danger)", letterSpacing: "-0.05em", lineHeight: 1 }} aria-hidden="true">
+          <img src={error500} alt="Server rack with a wrench illustration" width={800} height={600} className="mx-auto gf-float" style={{ height: 170, width: "auto", maxWidth: "100%", objectFit: "contain" }} />
+          <div className="gf-float" style={{ fontSize: "3rem", fontWeight: 800, color: "var(--danger)", letterSpacing: "-0.05em", lineHeight: 1 }} aria-hidden="true">
             500
           </div>
           <h1 ref={h1Ref} tabIndex={-1} className="text-xl font-bold tracking-tight mt-3" style={{ color: "var(--text)", outline: "none" }}>

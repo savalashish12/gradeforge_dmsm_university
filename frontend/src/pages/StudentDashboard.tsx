@@ -19,6 +19,8 @@ import {
 import { Icon } from "../lib/icons";
 import { useState } from "react";
 import { useUrlTab } from "../lib/useUrlTab";
+import emptyAssignments from "../assets/maroon/empty-assignments.webp";
+import emptyNotifications from "../assets/maroon/empty-notifications.webp";
 
 const NAV = [
   { key: "overview", label: "Dashboard", group: "Main" },
@@ -216,7 +218,7 @@ function Overview({ token, onGoTab }: { token: string; onGoTab: (k: string) => v
             <button type="button" className="gf-footer-link text-xs font-semibold" onClick={() => onGoTab("assignments")}>View all</button>
           </div>
           {pending.length === 0 ? (
-            <EmptyState title="All caught up" hint="No pending assignments right now." icon={<Icon name="ok" size={30} />} />
+            <EmptyState title="All caught up" hint="No pending assignments right now." illustration={<img src={emptyAssignments} alt="" width={600} height={450} loading="lazy" style={{ height: 110, width: "auto", maxWidth: "100%", objectFit: "contain" }} />} />
           ) : (
             <ul className="space-y-2.5">
               {pending.map((a: any) => (
@@ -244,7 +246,7 @@ function Overview({ token, onGoTab }: { token: string; onGoTab: (k: string) => v
             <button type="button" className="gf-footer-link text-xs font-semibold" onClick={() => onGoTab("notifications")}>View all</button>
           </div>
           {recentNotifs.length === 0 ? (
-            <EmptyState title="No notifications yet" hint="Updates about marks and evaluations will appear here." icon={<Icon name="notifications" size={30} />} />
+            <EmptyState title="No notifications yet" hint="Updates about marks and evaluations will appear here." illustration={<img src={emptyNotifications} alt="" width={600} height={450} loading="lazy" style={{ height: 110, width: "auto", maxWidth: "100%", objectFit: "contain" }} />} />
           ) : (
             <ul className="space-y-2.5">
               {recentNotifs.map((n: any) => (

@@ -10,16 +10,21 @@ import {
 import { Icon } from "../lib/icons";
 import { useUrlTab } from "../lib/useUrlTab";
 import { MAPS_URL, SITE, SOCIAL_LINKS } from "../lib/siteConfig";
-import wingJunior from "../assets/wing-junior.webp";
-import wingUg from "../assets/wing-ug.webp.webp";
-import wingPg from "../assets/wing-pg.webp.webp";
-import featurePlacement from "../assets/feature-placement.webp.webp";
-import featureQr from "../assets/feature-qr-attendance.webp.webp";
-import featureReports from "../assets/feature-reports.webp.webp";
-import featureServices from "../assets/feature-services.webp.webp";
-import pillarAI from "../assets/pillar-ai-evaluation.png";
-import portalAdmin from "../assets/portal-admin.png";
-import portalFaculty from "../assets/portal-faculty.png";
+import wingJunior from "../assets/maroon/wing-junior.webp";
+import wingUg from "../assets/maroon/wing-ug.webp";
+import wingPg from "../assets/maroon/wing-pg.webp";
+import featurePlacement from "../assets/maroon/feature-placement.webp";
+import featureQr from "../assets/maroon/feature-qr-attendance.webp";
+import featureReports from "../assets/maroon/feature-alerts.webp";
+import featureServices from "../assets/maroon/feature-services.webp";
+import pillarAI from "../assets/maroon/feature-ai-evaluation.webp";
+import portalAdmin from "../assets/maroon/portal-admin.webp";
+import portalFaculty from "../assets/maroon/portal-teacher.webp";
+import featureMarks from "../assets/maroon/feature-marks-cgpa.webp";
+import featureSyllabus from "../assets/maroon/feature-syllabus.webp";
+import featureHumanReview from "../assets/maroon/feature-human-review.webp";
+import contactBanner from "../assets/maroon/contact-banner.webp";
+import emptySyllabus from "../assets/maroon/empty-syllabus.webp";
 
 export type { LegalDoc };
 export type PublicPage = "academics" | "features" | "how" | "contact";
@@ -76,7 +81,7 @@ function Shell({ current, props, children }: { current: PublicPage; props: Props
       onLegal={props.onLegal}
       breadcrumbs={[{ label: "Home", onClick: props.onHome }, { label: PUBLIC_TITLES[current] }]}
     >
-      <div className="gf-container gf-section" style={{ maxWidth: 1120 }}>
+      <div className="gf-container gf-section">
         <PublicNav current={current} onNavigate={props.onNavigate} />
         {children}
       </div>
@@ -174,7 +179,7 @@ export function AcademicsPage(props: Props) {
             <EmptyState
               title="No programmes yet"
               hint={`No ${meta.label} programmes are listed right now. Please check back soon.`}
-              icon={<Icon name="courses" size={36} />}
+              illustration={<img src={emptySyllabus} alt="" width={600} height={450} loading="lazy" style={{ height: 110, width: "auto", maxWidth: "100%", objectFit: "contain" }} />}
             />
           )}
           <div className="grid md:grid-cols-2 gap-3">
@@ -237,7 +242,7 @@ const FEATURE_ROWS: FeatureRow[] = [
     icon: "ai", title: "AI evaluation with human review",
     desc: "Rubric-based dual-pass AI grading (Groq Llama 3.3) with a mandatory human gate when runs disagree.",
     bullets: ["Every criterion scored twice, with justifications kept", "Delta over 8 escalates to a teacher review queue", "Published results show per-criterion reasons"],
-    roles: ["Student", "Teacher"], img: pillarAI, alt: "Dual-pass AI evaluation illustration", imgFirst: true,
+    roles: ["Student", "Teacher"], img: pillarAI, alt: "AI evaluation scanning a document illustration", imgFirst: true,
   },
   {
     icon: "attendance", title: "Attendance — key & QR",
@@ -249,7 +254,7 @@ const FEATURE_ROWS: FeatureRow[] = [
     icon: "gradebook", title: "Marks, SGPA & CGPA",
     desc: "Weighted mark components behind a publish gate, ending in wing-aware SGPA/CGPA and backlog tracking.",
     bullets: ["Junior: percentage + class; UG/PG: grade points + SGPA", "Students see marks only after publishing", "Downloadable grade cards and progress reports"],
-    roles: ["Student", "Teacher", "HOD"], img: wingUg, alt: "Undergraduate results", imgFirst: true,
+    roles: ["Student", "Teacher", "HOD"], img: featureMarks, alt: "Marks and CGPA illustration", imgFirst: true,
   },
   {
     icon: "alerts", title: "Alerts & reports",
@@ -524,6 +529,7 @@ export function HowItWorksPage(props: Props) {
         <div className="space-y-4 lg:sticky lg:top-24">
           <section className="gf-card p-5" aria-label="Typical day">
             <h2 className="font-bold flex items-center gap-2"><Icon name="calendarCheck" size={17} /> A typical day</h2>
+            <img src={featureSyllabus} alt="Open syllabus book illustration" width={800} height={600} loading="lazy" className="w-full rounded-xl mt-3" style={{ aspectRatio: "4/3", objectFit: "cover" }} />
             <ol className="mt-4 space-y-3">
               {day.map(([time, text]) => (
                 <li key={time} className="flex gap-3 text-sm">
@@ -549,7 +555,7 @@ export function HowItWorksPage(props: Props) {
           Upload → two independent AI runs → consistency check.agree within Δ 8 and it publishes with reasons;
           disagree and a teacher adjudicates first.
         </p>
-        <PipelineDiagram />
+        <div className="grid lg:grid-cols-[1fr_300px] gap-5 items-center"><PipelineDiagram /><img src={featureHumanReview} alt="Teacher reviewing AI score cards illustration" width={800} height={600} loading="lazy" className="w-full rounded-xl hidden lg:block" style={{ aspectRatio: "4/3", objectFit: "cover" }} /></div>
       </section>
     </Shell>
   );
@@ -622,12 +628,16 @@ export function ContactPage(props: Props) {
   return (
     <Shell current="contact" props={props}>
       {/* Banner (gradient stand-in; no stock photo is claimed) */}
-      <div className="rounded-2xl p-7 md:p-9 text-white mb-8" style={{ background: "linear-gradient(120deg, var(--brand) 0%, var(--brand-600) 65%, #4f46e5 130%)" }}>
+      <div className="relative overflow-hidden rounded-2xl p-7 md:p-9 text-white mb-8">
+        <img src={contactBanner} alt="College front office" width={1600} height={500} className="absolute inset-0 w-full h-full" style={{ objectFit: "cover" }} />
+        <div aria-hidden="true" className="absolute inset-0" style={{ background: "linear-gradient(100deg, rgba(101,0,24,.92) 0%, rgba(101,0,24,.68) 55%, rgba(101,0,24,.28) 100%)" }} />
+        <div className="relative">
         <span className="gf-eyebrow"><Icon name="mail" size={14} /> Contact</span>
         <h1 className="text-2xl md:text-3xl font-bold tracking-tight mt-3">Talk to the right cell, first time</h1>
-        <p className="text-sm mt-2" style={{ color: "#C7D2FE", maxWidth: 560, lineHeight: 1.7 }}>
+        <p className="text-sm mt-2" style={{ color: "rgba(255,255,255,.88)", maxWidth: 560, lineHeight: 1.7 }}>
           Use the form for anything public (admissions, documents, corrections) — signed-in users can also raise a tracked helpdesk ticket.
         </p>
+        </div>
       </div>
 
       <div className="grid lg:grid-cols-2 gap-8 items-start">
